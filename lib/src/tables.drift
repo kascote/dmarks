@@ -1,0 +1,33 @@
+CREATE TABLE bookmarks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    last_checked TIMESTAMP,
+    is_valid BOOLEAN DEFAULT TRUE,
+    favicon_url TEXT,
+    read_time INTEGER,
+    is_favorite BOOLEAN DEFAULT FALSE,
+    to_read BOOLEAN DEFAULT FALSE
+);
+
+CREATE TABLE tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE bookmark_tags (
+    bookmark_id INTEGER NOT NULL,
+    tag_id INTEGER NOT NULL,
+    PRIMARY KEY (bookmark_id, tag_id),
+    FOREIGN KEY (bookmark_id) REFERENCES bookmarks(id) ON DELETE CASCADE,
+    FOREIGN KEY (tag_id) REFERENCES tags(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_bookmarks_url ON bookmarks(url);
+CREATE INDEX idx_bookmarks_created_at ON bookmarks(created_at);
+CREATE INDEX idx_bookmarks_last_checked ON bookmarks(last_checked);
+CREATE INDEX idx_bookmarks_is_favorite ON bookmarks(is_favorite);
+CREATE INDEX idx_bookmarks_to_read ON bookmarks(to_read);
+CREATE INDEX idx_tags_name ON tags(name);
