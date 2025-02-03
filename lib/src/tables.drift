@@ -4,7 +4,7 @@ CREATE TABLE bookmarks (
     title TEXT NOT NULL,
     description TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    last_checked TIMESTAMP,
+    last_checked TEXT,
     is_valid BOOLEAN DEFAULT TRUE,
     favicon_url TEXT,
     read_time INTEGER,

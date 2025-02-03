@@ -5,6 +5,7 @@ import 'package:args/command_runner.dart';
 import 'commands/add.dart';
 import 'commands/import.dart';
 import 'commands/list.dart';
+import 'commands/validate.dart';
 import 'shared/exit_code.dart';
 
 const String _appName = 'dmarks';
@@ -34,7 +35,8 @@ class App {
     _runner = CommandRunner<int>(_appName, _appDescription)
       ..addCommand(AddCommand(_ctx))
       ..addCommand(ImportCommand(_ctx))
-      ..addCommand(ListCommand(_ctx));
+      ..addCommand(ListCommand(_ctx))
+      ..addCommand(ValidateCommand(_ctx));
   }
 
   /// Run the application

@@ -102,7 +102,7 @@ Uri cleanUrl({
 }) {
   // If there are no query parameters, return the original URL
   if (uri.queryParameters.isEmpty) {
-    return uri;
+    return _removeEmptyQueryParams(uri);
   }
 
   // Combine default and additional tracking parameters
@@ -125,8 +125,8 @@ Uri cleanUrl({
       }
 
       // Remove pattern matches (e.g., utm_*, pk_*)
-      return key.toLowerCase().startsWith('utm_') ||
-          key.toLowerCase().startsWith('pk_') ||
+      // return key.toLowerCase().startsWith('utm_') ||
+      return key.toLowerCase().startsWith('pk_') ||
           key.toLowerCase().startsWith('wt_') ||
           key.toLowerCase().startsWith('pk_') ||
           key.toLowerCase().startsWith('dclid') ||
@@ -139,5 +139,14 @@ Uri cleanUrl({
   }
 
   // Reconstruct the URL with remaining parameters
-  return uri.replace(queryParameters: cleanParams.isEmpty ? null : cleanParams);
+  if (cleanParams.isEmpty) return _removeEmptyQueryParams(uri);
+  return uri.replace(queryParameters: cleanParams);
+}
+
+// hugly hack to remove the trailing ? from the url
+// replace queryParameters with an empty map will add the trailing ?
+// and using null will remove nothing
+Uri _removeEmptyQueryParams(Uri uri) {
+  final tmp = uri.replace(queryParameters: {}).toString();
+  return Uri.parse(tmp.replaceAll('?', ''));
 }

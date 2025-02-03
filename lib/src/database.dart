@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
+import './extensions/datetime.dart';
+
 part 'database.g.dart';
 
 /// Create a Dabase object
@@ -95,5 +97,53 @@ class AppDatabase extends _$AppDatabase {
         tagId: tagId,
       ),
     );
+  }
+
+  /// Update bookmark
+  Future<void> updateBookmark({required Bookmark bookmark}) async {
+    await update(bookmarks).replace(bookmark);
+  }
+
+  /// Get bookmarks in batch
+  Stream<Iterable<Bookmark>> getBookmarksInBatch({int batch = 10, int? batchLimit}) async* {
+    var lastId = -1;
+    var iteractionLimit = batchLimit ?? -1;
+
+    if (iteractionLimit == 0) return;
+
+    do {
+      final query = select(bookmarks).join([
+        leftOuterJoin(bookmarkTags, bookmarkTags.bookmarkId.equalsExp(bookmarks.id)),
+        leftOuterJoin(tags, tags.id.equalsExp(bookmarkTags.tagId)),
+      ])
+        ..where(
+          bookmarks.id.isBiggerThanValue(lastId) &
+              bookmarks.isValid.isValue(true) &
+              (bookmarks.lastChecked.isNull() |
+                  bookmarks.lastChecked.isSmallerThanValue(DateTime.now().beginningOfDate().toIso8601String())),
+        )
+        ..orderBy([
+          OrderingTerm(expression: bookmarks.id),
+        ])
+        ..limit(batch);
+
+      print(query.constructQuery().buffer);
+
+      final bookmarksInBatch = <Bookmark>[];
+      final results = await query.get();
+
+      if (results.isEmpty) break;
+
+      for (final row in results) {
+        bookmarksInBatch.add(row.readTable(bookmarks));
+      }
+
+      lastId = bookmarksInBatch.last.id;
+      yield bookmarksInBatch;
+
+      if (iteractionLimit != -1) {
+        iteractionLimit -= 1;
+      }
+    } while (iteractionLimit == -1 || iteractionLimit > 0);
   }
 }
