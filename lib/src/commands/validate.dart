@@ -40,6 +40,7 @@ class ValidateCommand extends Command<int> {
     var batch = 10;
     var batchLimit = 10;
     var bail = false;
+    DateTime? since;
     final tags = <String>[];
 
     if (options.wasParsed('batch')) batch = int.tryParse(options['batch']! as String) ?? Config().batchSize;
@@ -48,9 +49,11 @@ class ValidateCommand extends Command<int> {
     }
     if (options.wasParsed('bail')) bail = (options['bail']! as String) == 'true';
     if (options.wasParsed('tags')) tags.addAll(_makeListFromOptions(options['tags']! as String));
+    if (options.wasParsed('since')) since = DateTime.tryParse(options['since']! as String);
 
     try {
-      await for (final batch in database.getBookmarksInBatch(batch: batch, batchLimit: batchLimit, tagList: tags)) {
+      await for (final batch
+          in database.getBookmarksInBatch(batch: batch, batchLimit: batchLimit, tagList: tags, since: since)) {
         final futures = <Future<bool>>[];
         for (final bookmark in batch) {
           stdout.writeln('Bookmark: ${bookmark.id} ${bookmark.url}');
