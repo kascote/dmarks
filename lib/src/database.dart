@@ -17,7 +17,7 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => 1;
 
   static QueryExecutor _openConnection() {
-    return NativeDatabase.createInBackground(File('./dmarks.db'));
+    return NativeDatabase.createInBackground(File('./dmarks.db'), logStatements: true);
   }
 
   /// addBookmark
@@ -105,16 +105,36 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Get bookmarks in batch
-  Stream<Iterable<Bookmark>> getBookmarksInBatch({int batch = 10, int? batchLimit}) async* {
-    var lastId = -1;
-    var iteractionLimit = batchLimit ?? -1;
+  Stream<Iterable<Bookmark>> getBookmarksInBatch({int batch = 10, int? batchLimit, List<String>? tagList}) async* {
+    var interactionLimit = batchLimit ?? -1;
+    if (interactionLimit == 0) return;
 
-    if (iteractionLimit == 0) return;
+    var lastId = -1;
+    Subquery<TypedResult>? tagFilter;
+    var hasFilter = false;
+
+    if (tagList != null && tagList.isNotEmpty) {
+      tagFilter = Subquery(
+        select(bookmarkTags, distinct: true).join([
+          leftOuterJoin(tags, tags.id.equalsExp(bookmarkTags.tagId)),
+        ])
+          ..where(tags.name.isIn(tagList)),
+        'bookmarkId',
+      );
+      hasFilter = true;
+    }
 
     do {
       final query = select(bookmarks).join([
-        leftOuterJoin(bookmarkTags, bookmarkTags.bookmarkId.equalsExp(bookmarks.id)),
-        leftOuterJoin(tags, tags.id.equalsExp(bookmarkTags.tagId)),
+        ...hasFilter
+            ? [
+                innerJoin(
+                  tagFilter!,
+                  tagFilter.ref(bookmarkTags.bookmarkId).equalsExp(bookmarks.id),
+                  useColumns: false,
+                ),
+              ]
+            : [],
       ])
         ..where(
           bookmarks.id.isBiggerThanValue(lastId) &
@@ -127,7 +147,7 @@ class AppDatabase extends _$AppDatabase {
         ])
         ..limit(batch);
 
-      print(query.constructQuery().buffer);
+      // stdout.writeln(query.constructQuery().buffer);
 
       final bookmarksInBatch = <Bookmark>[];
       final results = await query.get();
@@ -141,9 +161,9 @@ class AppDatabase extends _$AppDatabase {
       lastId = bookmarksInBatch.last.id;
       yield bookmarksInBatch;
 
-      if (iteractionLimit != -1) {
-        iteractionLimit -= 1;
+      if (interactionLimit != -1) {
+        interactionLimit -= 1;
       }
-    } while (iteractionLimit == -1 || iteractionLimit > 0);
+    } while (interactionLimit == -1 || interactionLimit > 0);
   }
 }

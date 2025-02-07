@@ -19,8 +19,10 @@ class ValidateCommand extends Command<int> {
     argParser
       ..addOption('since', abbr: 's', help: 'Validate bookmarks that last checked since this date')
       ..addOption('tags', abbr: 't', help: 'Validate bookmarks with this tags, comma separated, only need to have one')
-      ..addOption('bail', abbr: 'b', help: 'Stop on the first error')
-      ..addOption('interactive', abbr: 'i', help: 'Ask each time need to update a bookmark');
+      ..addOption('bail', abbr: 'b', help: 'Stop on the first error', defaultsTo: 'false')
+      ..addOption('interactive', abbr: 'i', help: 'Ask each time need to update a bookmark')
+      ..addOption('batch', abbr: 'a', help: 'how many bookmarks to process at a time', defaultsTo: '10')
+      ..addOption('batchLimit', abbr: 'l', help: 'how iterations to process (batch * batchLimit)', defaultsTo: '10');
   }
 
   @override
@@ -34,12 +36,27 @@ class ValidateCommand extends Command<int> {
     final options = argResults!;
     final database = AppDatabase();
     var exitCode = ExitCode.success.value;
+    var batch = 10;
+    var batchLimit = 10;
+    var bail = false;
+    final tags = <String>[];
+
+    if (options.wasParsed('batch')) batch = int.tryParse(options['batch']! as String) ?? 10;
+    if (options.wasParsed('batchLimit')) batchLimit = int.tryParse(options['batchLimit']! as String) ?? 10;
+    if (options.wasParsed('bail')) bail = (options['bail']! as String) == 'true';
+    if (options.wasParsed('tags')) tags.addAll(_makeListFromOptions(options['tags']! as String));
 
     try {
-      await for (final batch in database.getBookmarksInBatch(batchLimit: 1)) {
+      await for (final batch in database.getBookmarksInBatch(batch: batch, batchLimit: batchLimit, tagList: tags)) {
+        final futures = <Future<bool>>[];
         for (final bookmark in batch) {
-          print('Bookmark: ${bookmark.id} ${bookmark.url}');
-          await _processBookmark(database, bookmark);
+          stdout.writeln('Bookmark: ${bookmark.id} ${bookmark.url}');
+          futures.add(_processBookmark(database, bookmark));
+        }
+        final result = await Future.wait(futures);
+        if (bail && result.any((r) => r == false)) {
+          exitCode = ExitCode.error.value;
+          break;
         }
       }
     } catch (error, st) {
@@ -47,7 +64,9 @@ class ValidateCommand extends Command<int> {
         ..writeln(error)
         ..writeln(st);
 
-      exitCode = ExitCode.error.value;
+      if (bail) {
+        exitCode = ExitCode.error.value;
+      }
     } finally {
       await database.close();
     }
@@ -55,11 +74,14 @@ class ValidateCommand extends Command<int> {
     return exitCode;
   }
 
-  Future<void> _processBookmark(AppDatabase database, Bookmark bm) async {
+  Future<bool> _processBookmark(AppDatabase database, Bookmark bm) async {
     try {
       final meta = await fetchWebpage(
         uri: cleanUrl(uri: Uri.parse(bm.url)),
-        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:134.0) Gecko/20100101 Firefox/134.0',
+        userAgent: _ctx.config.userAgent,
+        timeoutSeconds: _ctx.config.requestTimeout.inSeconds,
+        maxRedirects: _ctx.config.maxRedirects,
+        headers: _ctx.config.defaultHeaders,
       );
       Uri? finalUrl;
       if (meta.finalUrl != null) {
@@ -74,14 +96,20 @@ class ValidateCommand extends Command<int> {
           lastChecked: Value(DateTime.now().beginningOfDate().toIso8601String()),
         ),
       );
-    } on WebpageMetadataException catch (e) {
-      stderr.writeln('Error procesing ${bm.url}: ${e.message}');
+      return true;
+    } catch (e) {
+      stderr.writeln('Error ${bm.url}: $e');
       await database.updateBookmark(
         bookmark: bm.copyWith(
           isValid: const Value(false),
           lastChecked: Value(DateTime.now().beginningOfDate().toIso8601String()),
         ),
       );
+      return false;
     }
   }
+}
+
+List<String> _makeListFromOptions(String options) {
+  return options.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
 }

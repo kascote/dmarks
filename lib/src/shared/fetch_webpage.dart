@@ -44,9 +44,10 @@ typedef WebpageMetadata = ({Uri url, Uri? finalUrl, String title, String descrip
 /// - [FormatException] if the response cannot be parsed as HTML
 Future<WebpageMetadata> fetchWebpage({
   required Uri uri,
-  int maxRedirects = 5,
-  int timeoutSeconds = 30,
+  int maxRedirects = 1,
+  int timeoutSeconds = 10,
   String userAgent = 'Dart/3.0',
+  Map<String, String> headers = const {},
 }) async {
   final client = http.Client();
   try {
@@ -54,14 +55,7 @@ Future<WebpageMetadata> fetchWebpage({
       uri,
       headers: {
         'User-Agent': userAgent,
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.8,ko;q=0.5,es-AR;q=0.3',
-        'Connection': 'keep-alive',
-        'Upgrade-Insecure-Requests': '1',
-        'Sec-Fetch-Dest': 'document',
-        'Sec-Fetch-Mode': 'navigate',
-        'Sec-Fetch-Site': 'none',
-        'Sec-Fetch-User': '?1',
+        ...headers,
       },
     ).timeout(
       Duration(seconds: timeoutSeconds),
@@ -93,6 +87,11 @@ Future<WebpageMetadata> fetchWebpage({
       title: _extractTitle(document),
       description: _extractMetaContent(document, 'description'),
       keywords: _extractMetaContent(document, 'keywords'),
+    );
+  } catch (e) {
+    throw WebpageMetadataException(
+      statusCode: 500,
+      message: 'Error fetching $uri: $e',
     );
   } finally {
     client.close();

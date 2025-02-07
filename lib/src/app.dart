@@ -6,6 +6,7 @@ import 'commands/add.dart';
 import 'commands/import.dart';
 import 'commands/list.dart';
 import 'commands/validate.dart';
+import 'config.dart';
 import 'shared/exit_code.dart';
 
 const String _appName = 'dmarks';
@@ -19,8 +20,11 @@ class Context {
   /// App info record
   late final AppInfo appInfo;
 
+  /// Application settings
+  late final Config config;
+
   /// Creates a new Context
-  Context(this.appInfo);
+  Context({required this.appInfo, required this.config});
 }
 
 /// Application
@@ -30,7 +34,10 @@ class App {
 
   /// Creates a new App
   App() {
-    _ctx = Context((appName: _appName, appDescription: _appDescription));
+    _ctx = Context(
+      appInfo: (appName: _appName, appDescription: _appDescription),
+      config: Config(),
+    );
 
     _runner = CommandRunner<int>(_appName, _appDescription)
       ..addCommand(AddCommand(_ctx))

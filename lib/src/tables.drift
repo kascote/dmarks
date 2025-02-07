@@ -31,3 +31,4 @@ CREATE INDEX idx_bookmarks_last_checked ON bookmarks(last_checked);
 CREATE INDEX idx_bookmarks_is_favorite ON bookmarks(is_favorite);
 CREATE INDEX idx_bookmarks_to_read ON bookmarks(to_read);
 CREATE INDEX idx_tags_name ON tags(name);
+
