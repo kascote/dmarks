@@ -136,7 +136,7 @@ class AppDatabase extends _$AppDatabase {
     required int batch,
     int? batchLimit,
     List<String>? tagList,
-    DateTime? since,
+    DateTime? lastCheckedSince,
   }) async* {
     var batchRemaining = batchLimit ?? -1;
     if (batchRemaining == 0) return;
@@ -145,7 +145,7 @@ class AppDatabase extends _$AppDatabase {
     final tagFilter = tagList != null && tagList.isNotEmpty ? _createTagFilter(tagList) : null;
 
     do {
-      final bookmarksInBatch = await _fetchBookmarksBatch(lastId, batch, tagFilter, since);
+      final bookmarksInBatch = await _fetchBookmarksBatch(lastId, batch, tagFilter, lastCheckedSince);
       if (bookmarksInBatch.isEmpty) break;
 
       lastId = bookmarksInBatch.last.id;
@@ -183,7 +183,7 @@ class AppDatabase extends _$AppDatabase {
     int lastId,
     int batch,
     Subquery<TypedResult>? tagFilter,
-    DateTime? since,
+    DateTime? lastCheckedSince,
   ) async {
     final query = select(bookmarks).join([
       if (tagFilter != null)
@@ -198,7 +198,7 @@ class AppDatabase extends _$AppDatabase {
             bookmarks.isValid.isValue(true) &
             (bookmarks.lastChecked.isNull() |
                 bookmarks.lastChecked.isSmallerThanValue(
-                    since?.toIso8601String() ?? DateTime.now().beginningOfDate().toIso8601String())),
+                    lastCheckedSince?.toIso8601String() ?? DateTime.now().beginningOfDate().toIso8601String())),
       )
       ..orderBy([
         OrderingTerm(expression: bookmarks.id),
