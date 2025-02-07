@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
+import './config.dart';
 import './extensions/datetime.dart';
 
 part 'database.g.dart';
@@ -17,7 +18,7 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => 1;
 
   static QueryExecutor _openConnection() {
-    return NativeDatabase.createInBackground(File('./dmarks.db'), logStatements: true);
+    return NativeDatabase.createInBackground(File(Config().databasePath), logStatements: true);
   }
 
   /// addBookmark
@@ -106,12 +107,12 @@ class AppDatabase extends _$AppDatabase {
 
   /// Get bookmarks in batch
   Stream<Iterable<Bookmark>> getBookmarksInBatch({
-    int batch = 10,
+    required int batch,
     int? batchLimit,
     List<String>? tagList,
   }) async* {
-    var bachRemaining = batchLimit ?? -1;
-    if (bachRemaining == 0) return;
+    var batchRemaining = batchLimit ?? -1;
+    if (batchRemaining == 0) return;
 
     var lastId = -1;
     final tagFilter = tagList != null && tagList.isNotEmpty ? _createTagFilter(tagList) : null;
@@ -123,10 +124,10 @@ class AppDatabase extends _$AppDatabase {
       lastId = bookmarksInBatch.last.id;
       yield bookmarksInBatch;
 
-      if (bachRemaining != -1) {
-        bachRemaining -= 1;
+      if (batchRemaining != -1) {
+        batchRemaining -= 1;
       }
-    } while (bachRemaining == -1 || bachRemaining > 0);
+    } while (batchRemaining == -1 || batchRemaining > 0);
   }
 
   Subquery<TypedResult> _createTagFilter(List<String> tagList) {

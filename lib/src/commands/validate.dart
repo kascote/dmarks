@@ -5,6 +5,7 @@ import 'package:dmarks/src/shared/exit_code.dart';
 import 'package:drift/drift.dart';
 
 import '../app.dart';
+import '../config.dart';
 import '../database.dart';
 import '../extensions/datetime.dart';
 import '../shared/clean.dart';
@@ -41,8 +42,10 @@ class ValidateCommand extends Command<int> {
     var bail = false;
     final tags = <String>[];
 
-    if (options.wasParsed('batch')) batch = int.tryParse(options['batch']! as String) ?? 10;
-    if (options.wasParsed('batchLimit')) batchLimit = int.tryParse(options['batchLimit']! as String) ?? 10;
+    if (options.wasParsed('batch')) batch = int.tryParse(options['batch']! as String) ?? Config().batchSize;
+    if (options.wasParsed('batchLimit')) {
+      batchLimit = int.tryParse(options['batchLimit']! as String) ?? Config().batchLimit;
+    }
     if (options.wasParsed('bail')) bail = (options['bail']! as String) == 'true';
     if (options.wasParsed('tags')) tags.addAll(_makeListFromOptions(options['tags']! as String));
 

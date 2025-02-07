@@ -1,7 +1,7 @@
 import 'dart:io';
 
 const _defaultConfig = {
-  'databasePath': '',
+  'databasePath': './dmarks.db',
   'userAgent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:134.0) Gecko/20100101 Firefox/134.0',
   'defaultHeaders': {
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
@@ -16,6 +16,8 @@ const _defaultConfig = {
   'requestTimeout': 30,
   'maxRedirects': 5,
   'maxRetries': 3,
+  'batchSize': 10,
+  'batchLimit': 10,
 };
 
 /// Configuration setup
@@ -50,6 +52,12 @@ class Config {
   /// Maximum number of retries when get an error doing a request
   late int maxRetries;
 
+  /// Batch size for fetching bookmarks
+  late int batchSize;
+
+  /// Batch limit for fetching bookmarks
+  late int batchLimit;
+
   /// Load configuration from a file
   Future<void> loadFromFile(String filePath) async {
     final file = File(filePath);
@@ -67,5 +75,7 @@ class Config {
     requestTimeout = Duration(seconds: _defaultConfig['requestTimeout']! as int);
     maxRedirects = _defaultConfig['maxRedirects']! as int;
     maxRetries = _defaultConfig['maxRetries']! as int;
+    batchSize = _defaultConfig['batchSize']! as int;
+    batchLimit = _defaultConfig['batchLimit']! as int;
   }
 }
