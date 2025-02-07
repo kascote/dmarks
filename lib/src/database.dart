@@ -21,7 +21,12 @@ class AppDatabase extends _$AppDatabase {
     return NativeDatabase.createInBackground(File(Config().databasePath), logStatements: true);
   }
 
-  /// addBookmark
+  /// Adds a bookmark to the database.
+  ///
+  /// The [url] and [title] parameters are required. Optional parameters are [description],
+  /// [tags], [dateAdded], and [toRead].
+  ///
+  /// Returns the ID of the newly added bookmark.
   Future<int> addBookmark({
     required String url,
     required String title,
@@ -55,7 +60,9 @@ class AppDatabase extends _$AppDatabase {
     return bookmarkId;
   }
 
-  /// Check if a bookmark url exists
+  /// Checks if a bookmark with the given [url] exists.
+  ///
+  /// Returns the ID of the bookmark if it exists, otherwise null.
   Future<int?> bookmarkExists({required String url}) async {
     final rc = await (select(bookmarks)
           ..where((b) => b.url.equals(url))
@@ -65,7 +72,9 @@ class AppDatabase extends _$AppDatabase {
     return rc?.id;
   }
 
-  /// Check if a tag exists, return null if not exits or the tag id
+  /// Checks if a tag with the given [tag] exists.
+  ///
+  /// Returns the ID of the tag if it exists, otherwise null.
   Future<int?> tagExists({required String tag}) async {
     final rc = await (select(tags)
           ..where((t) => t.name.equals(tag))
@@ -75,7 +84,11 @@ class AppDatabase extends _$AppDatabase {
     return rc?.id;
   }
 
-  /// Add tag
+  /// Adds a new tag to the database.
+  ///
+  /// The [tag] parameter is required.
+  ///
+  /// Returns the ID of the newly added tag.
   Future<int> addTag({required String tag}) async {
     return into(tags).insert(
       TagsCompanion.insert(
@@ -84,13 +97,19 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// Check if tag exists, create if not, return id
+  /// Checks if a tag with the given [tag] exists, and creates it if it does not.
+  ///
+  /// Returns the ID of the tag.
   Future<int> checkAddTag({required String tag}) async {
     var tagId = await tagExists(tag: tag);
     return tagId ??= await addTag(tag: tag);
   }
 
-  /// addTags
+  /// Adds a tag to a bookmark.
+  ///
+  /// The [bookmarkId] and [tagId] parameters are required.
+  ///
+  /// Returns the ID of the newly added bookmark-tag relation.
   Future<int> addBookmarkTag({required int bookmarkId, required int tagId}) async {
     return into(bookmarkTags).insert(
       BookmarkTagsCompanion.insert(
@@ -100,12 +119,19 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// Update bookmark
+  /// Updates an existing bookmark.
+  ///
+  /// The [bookmark] parameter is required.
   Future<void> updateBookmark({required Bookmark bookmark}) async {
     await update(bookmarks).replace(bookmark);
   }
 
-  /// Get bookmarks in batch
+  /// Streams bookmarks in batches.
+  ///
+  /// The [batch] parameter specifies the number of bookmarks per batch. Optional parameters
+  /// are [batchLimit] and [tagList] for filtering.
+  ///
+  /// Returns a stream of bookmark batches.
   Stream<Iterable<Bookmark>> getBookmarksInBatch({
     required int batch,
     int? batchLimit,
@@ -130,6 +156,11 @@ class AppDatabase extends _$AppDatabase {
     } while (batchRemaining == -1 || batchRemaining > 0);
   }
 
+  /// Creates a tag filter subquery.
+  ///
+  /// The [tagList] parameter specifies a list of tags to filter the bookmarks.
+  ///
+  /// Returns a subquery for filtering bookmarks by tags.
   Subquery<TypedResult> _createTagFilter(List<String> tagList) {
     return Subquery(
       select(bookmarkTags, distinct: true).join([
@@ -140,6 +171,13 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// Fetches a batch of bookmarks.
+  ///
+  /// The [lastId] parameter specifies the ID of the last bookmark in the previous batch.
+  /// The [batch] parameter specifies the number of bookmarks per batch. The [tagFilter]
+  /// parameter specifies a subquery for filtering bookmarks by tags.
+  ///
+  /// Returns a list of bookmarks in the batch.
   Future<List<Bookmark>> _fetchBookmarksBatch(
     int lastId,
     int batch,
