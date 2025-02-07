@@ -7,7 +7,7 @@ import './extensions/datetime.dart';
 
 part 'database.g.dart';
 
-/// Create a Dabase object
+/// Create a Database object
 @DriftDatabase(include: {'tables.drift'})
 class AppDatabase extends _$AppDatabase {
   /// Create a database object
@@ -105,65 +105,65 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Get bookmarks in batch
-  Stream<Iterable<Bookmark>> getBookmarksInBatch({int batch = 10, int? batchLimit, List<String>? tagList}) async* {
-    var interactionLimit = batchLimit ?? -1;
-    if (interactionLimit == 0) return;
+  Stream<Iterable<Bookmark>> getBookmarksInBatch({
+    int batch = 10,
+    int? batchLimit,
+    List<String>? tagList,
+  }) async* {
+    var bachRemaining = batchLimit ?? -1;
+    if (bachRemaining == 0) return;
 
     var lastId = -1;
-    Subquery<TypedResult>? tagFilter;
-    var hasFilter = false;
-
-    if (tagList != null && tagList.isNotEmpty) {
-      tagFilter = Subquery(
-        select(bookmarkTags, distinct: true).join([
-          leftOuterJoin(tags, tags.id.equalsExp(bookmarkTags.tagId)),
-        ])
-          ..where(tags.name.isIn(tagList)),
-        'bookmarkId',
-      );
-      hasFilter = true;
-    }
+    final tagFilter = tagList != null && tagList.isNotEmpty ? _createTagFilter(tagList) : null;
 
     do {
-      final query = select(bookmarks).join([
-        ...hasFilter
-            ? [
-                innerJoin(
-                  tagFilter!,
-                  tagFilter.ref(bookmarkTags.bookmarkId).equalsExp(bookmarks.id),
-                  useColumns: false,
-                ),
-              ]
-            : [],
-      ])
-        ..where(
-          bookmarks.id.isBiggerThanValue(lastId) &
-              bookmarks.isValid.isValue(true) &
-              (bookmarks.lastChecked.isNull() |
-                  bookmarks.lastChecked.isSmallerThanValue(DateTime.now().beginningOfDate().toIso8601String())),
-        )
-        ..orderBy([
-          OrderingTerm(expression: bookmarks.id),
-        ])
-        ..limit(batch);
-
-      // stdout.writeln(query.constructQuery().buffer);
-
-      final bookmarksInBatch = <Bookmark>[];
-      final results = await query.get();
-
-      if (results.isEmpty) break;
-
-      for (final row in results) {
-        bookmarksInBatch.add(row.readTable(bookmarks));
-      }
+      final bookmarksInBatch = await _fetchBookmarksBatch(lastId, batch, tagFilter);
+      if (bookmarksInBatch.isEmpty) break;
 
       lastId = bookmarksInBatch.last.id;
       yield bookmarksInBatch;
 
-      if (interactionLimit != -1) {
-        interactionLimit -= 1;
+      if (bachRemaining != -1) {
+        bachRemaining -= 1;
       }
-    } while (interactionLimit == -1 || interactionLimit > 0);
+    } while (bachRemaining == -1 || bachRemaining > 0);
+  }
+
+  Subquery<TypedResult> _createTagFilter(List<String> tagList) {
+    return Subquery(
+      select(bookmarkTags, distinct: true).join([
+        leftOuterJoin(tags, tags.id.equalsExp(bookmarkTags.tagId)),
+      ])
+        ..where(tags.name.isIn(tagList)),
+      'bookmarkId',
+    );
+  }
+
+  Future<List<Bookmark>> _fetchBookmarksBatch(
+    int lastId,
+    int batch,
+    Subquery<TypedResult>? tagFilter,
+  ) async {
+    final query = select(bookmarks).join([
+      if (tagFilter != null)
+        innerJoin(
+          tagFilter,
+          tagFilter.ref(bookmarkTags.bookmarkId).equalsExp(bookmarks.id),
+          useColumns: false,
+        ),
+    ])
+      ..where(
+        bookmarks.id.isBiggerThanValue(lastId) &
+            bookmarks.isValid.isValue(true) &
+            (bookmarks.lastChecked.isNull() |
+                bookmarks.lastChecked.isSmallerThanValue(DateTime.now().beginningOfDate().toIso8601String())),
+      )
+      ..orderBy([
+        OrderingTerm(expression: bookmarks.id),
+      ])
+      ..limit(batch);
+
+    final results = await query.get();
+    return results.map((row) => row.readTable(bookmarks)).toList();
   }
 }
