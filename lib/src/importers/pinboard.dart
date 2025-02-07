@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import './import.dart';
 
-/// Implements a parser for Piboard bookmarks JSON format
+/// Implements a parser for Pinboard bookmarks JSON format
 class PinboardParser {
   /// Parses a JSON string and yields BookmarkEntry records for each valid bookmark.
   ///
@@ -29,7 +29,7 @@ class PinboardParser {
   /// Recursively processes a node in the JSON structure.
   ///
   /// Parameters:
-  /// - [node]: The current JSON node being processed
+  /// - [nodeList]: The current JSON node being processed
   ///
   /// Yields:
   /// - [BookmarkEntry]: Records containing bookmark information
@@ -46,7 +46,7 @@ class PinboardParser {
               'extended': final String description,
               'time': final String dateAdded,
               'tags': final String tags,
-              'toread': final String toread,
+              'toread': final String toRead,
             }:
             if (_isValidUri(url)) {
               yield (
@@ -55,7 +55,7 @@ class PinboardParser {
                 description: description,
                 dateAdded: dateAdded,
                 uri: url,
-                toRead: toread,
+                toRead: toRead,
               );
             }
 

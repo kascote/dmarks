@@ -21,7 +21,6 @@ class ValidateCommand extends Command<int> {
       ..addOption('since', abbr: 's', help: 'Validate bookmarks that last checked since this date')
       ..addOption('tags', abbr: 't', help: 'Validate bookmarks with this tags, comma separated, only need to have one')
       ..addOption('bail', abbr: 'b', help: 'Stop on the first error', defaultsTo: 'false')
-      ..addOption('interactive', abbr: 'i', help: 'Ask each time need to update a bookmark')
       ..addOption('batch', abbr: 'a', help: 'how many bookmarks to process at a time', defaultsTo: '10')
       ..addOption('batchLimit', abbr: 'l', help: 'how iterations to process (batch * batchLimit)', defaultsTo: '10');
   }

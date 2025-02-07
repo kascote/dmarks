@@ -143,7 +143,7 @@ Uri cleanUrl({
   return uri.replace(queryParameters: cleanParams);
 }
 
-// hugly hack to remove the trailing ? from the url
+// ugly hack to remove the trailing ? from the url
 // replace queryParameters with an empty map will add the trailing ?
 // and using null will remove nothing
 Uri _removeEmptyQueryParams(Uri uri) {

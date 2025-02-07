@@ -60,6 +60,16 @@ class AppDatabase extends _$AppDatabase {
     return bookmarkId;
   }
 
+  /// Retrieves a list of bookmarks from the database.
+  ///
+  /// The [limit] parameter specifies the maximum number of bookmarks to return.
+  /// By default, it is set to 10.
+  ///
+  /// Returns a [Future] that completes with a list of [Bookmark] objects.
+  Future<List<Bookmark>> getBookmarks({int limit = 10}) async {
+    return (select(bookmarks)..limit(limit)).get();
+  }
+
   /// Checks if a bookmark with the given [url] exists.
   ///
   /// Returns the ID of the bookmark if it exists, otherwise null.
