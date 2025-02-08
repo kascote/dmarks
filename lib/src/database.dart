@@ -70,6 +70,21 @@ class AppDatabase extends _$AppDatabase {
     return (select(bookmarks)..limit(limit)).get();
   }
 
+  /// Retrieves a list of bookmarks by tag ID.
+  ///
+  /// The [tagId] parameter specifies the ID of the tag.
+  ///
+  /// Returns a [Future] that completes with a list of [Bookmark] objects.
+  Future<List<Bookmark>> getBookmarksByTag(int tagId) async {
+    final query = select(bookmarks).join([
+      innerJoin(bookmarkTags, bookmarkTags.bookmarkId.equalsExp(bookmarks.id)),
+    ])
+      ..where(bookmarkTags.tagId.equals(tagId));
+
+    final results = await query.get();
+    return results.map((row) => row.readTable(bookmarks)).toList();
+  }
+
   /// Checks if a bookmark with the given [url] exists.
   ///
   /// Returns the ID of the bookmark if it exists, otherwise null.
@@ -95,7 +110,8 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Retrieves a list of tags from the database.
-  /// Optional parameters [tagList] specifies a list of tags to retrieve and [countFilter] specifies a filter for the number of bookmarks tagged.
+  /// Optional parameters [tagList] specifies a list of tags to retrieve and
+  /// [countFilter] specifies a filter for the number of bookmarks tagged.
   Future<List<(Tag, int)>> getTags({List<String>? tagList, String? countFilter}) async {
     final query = select(tags).join([
       leftOuterJoin(bookmarkTags, bookmarkTags.tagId.equalsExp(tags.id)),
