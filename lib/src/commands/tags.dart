@@ -6,17 +6,14 @@ import '../app.dart';
 import '../database.dart';
 import '../shared/exit_code.dart';
 
-/// List all tags
+/// Tags handling
 class TagsCommand extends Command<int> {
   final Context _ctx;
 
   /// Creates a new TagsCommand
   TagsCommand(this._ctx) {
-    argParser
-      ..addFlag('list', abbr: 'l', help: 'List all tags')
-      ..addOption('filter', abbr: 'f', help: 'Filter tags, comma separated')
-      ..addOption('count', abbr: 'c', help: 'Filter tags by bookmark count (e.g., >5, <10, =3)')
-      ..addFlag('list-bookmarks', abbr: 'b', help: 'List bookmarks for each tag');
+    addSubcommand(ListTagsCommand(_ctx));
+    addSubcommand(AddTagCommand(_ctx));
   }
 
   @override
@@ -27,19 +24,40 @@ class TagsCommand extends Command<int> {
 
   @override
   Future<int> run() async {
+    printUsage();
+    return ExitCode.usage.value;
+  }
+}
+
+/// List all tags
+class ListTagsCommand extends Command<int> {
+  final Context _ctx;
+
+  /// Creates a new ListTagsCommand
+  ListTagsCommand(this._ctx) {
+    argParser
+      ..addOption('filter', abbr: 'f', help: 'Filter tags, comma separated')
+      ..addOption('count', abbr: 'c', help: 'Filter tags by bookmark count (e.g., >5, <10, =3)')
+      ..addFlag('list-bookmarks', abbr: 'b', help: 'List bookmarks for each tag');
+  }
+
+  @override
+  String get description => 'List all tags';
+
+  @override
+  String get name => 'list';
+
+  @override
+  Future<int> run() async {
     var exitCode = ExitCode.success.value;
     final options = argResults!;
     final database = AppDatabase();
 
     try {
-      if (options['list'] as bool) {
-        final tagsFilter = options['filter'] != null ? (options['filter'] as String).split(',') : null;
-        final countFilter = options['count'] != null ? options['count'] as String : null;
-        final listBookmarks = options['list-bookmarks'] as bool;
-        await _listTags(database, tagsFilter, countFilter, listBookmarks);
-      } else {
-        usageException('No valid option provided');
-      }
+      final tagsFilter = options['filter'] != null ? (options['filter'] as String).split(',') : null;
+      final countFilter = options['count'] != null ? options['count'] as String : null;
+      final listBookmarks = options['list-bookmarks'] as bool;
+      await _listTags(database, tagsFilter, countFilter, listBookmarks);
     } catch (e) {
       stderr.writeln(e);
       exitCode = ExitCode.error.value;
@@ -67,12 +85,56 @@ class TagsCommand extends Command<int> {
       if (listBookmarks) {
         final bookmarks = await database.getBookmarksByTag(tag.$1.id);
         for (final bookmark in bookmarks) {
-          stdout.writeln('  - Title: ${bookmark.title}');
-          stdout.writeln('    URL: ${bookmark.url}');
-          stdout.writeln('    Description: ${bookmark.description ?? 'No description'}');
+          stdout
+            ..writeln('  - Title: ${bookmark.title} (id: ${bookmark.id})')
+            ..writeln('    URL: ${bookmark.url}')
+            ..writeln('    Description: ${bookmark.description ?? 'No description'}');
         }
       }
     }
     stdout.writeln('Total: ${tags.length} ($totBookmarks)');
+  }
+}
+
+/// Add tags to a bookmark
+class AddTagCommand extends Command<int> {
+  final Context _ctx;
+
+  /// Creates a new AddTagCommand
+  AddTagCommand(this._ctx) {
+    argParser
+      ..addOption('bookmarkId', abbr: 'b', help: 'Bookmark ID')
+      ..addOption('tags', abbr: 't', help: 'Tags to add, comma separated');
+  }
+
+  @override
+  String get description => 'Add tags to a bookmark';
+
+  @override
+  String get name => 'add';
+
+  @override
+  Future<int> run() async {
+    var exitCode = ExitCode.success.value;
+    final options = argResults!;
+    final database = AppDatabase();
+
+    try {
+      final bookmarkId = int.parse(options['bookmarkId'] as String);
+      final tags = (options['tags'] as String).split(',').map((tag) => tag.trim()).toList();
+      for (final tag in tags) {
+        if (tag.isNotEmpty) {
+          final tagId = await database.checkAddTag(tag: tag);
+          await database.addBookmarkTag(bookmarkId: bookmarkId, tagId: tagId);
+        }
+      }
+    } catch (e) {
+      stderr.writeln(e);
+      exitCode = ExitCode.error.value;
+    } finally {
+      await database.close();
+    }
+
+    return exitCode;
   }
 }
