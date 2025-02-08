@@ -12,12 +12,9 @@ class ListCommand extends Command<int> {
 
   /// Creates a new ListCommand
   ListCommand(this._ctx) {
-    argParser.addOption(
-      'limit',
-      abbr: 'l',
-      help: 'Limit the number of bookmarks to list',
-      defaultsTo: '10',
-    );
+    argParser
+      ..addOption('limit', abbr: 'l', help: 'Limit the number of bookmarks to list', defaultsTo: '10')
+      ..addFlag('invalid', abbr: 'i', help: 'List only invalid bookmarks', negatable: false);
   }
 
   @override
@@ -30,6 +27,7 @@ class ListCommand extends Command<int> {
   Future<int> run() async {
     final options = argResults!;
     var limit = 10;
+    var isValid = true;
 
     if (options.wasParsed('limit')) {
       limit = int.tryParse(options['limit']! as String) ?? 10;
@@ -39,16 +37,20 @@ class ListCommand extends Command<int> {
       }
     }
 
+    if (options['invalid'] as bool) {
+      isValid = false;
+    }
+
     final db = AppDatabase();
 
     try {
-      final bookmarks = await (db.select(db.bookmarks)..limit(limit)).get();
+      final bookmarks = await db.getBookmarks(limit: limit, isValid: isValid);
 
       if (bookmarks.isEmpty) {
         stdout.writeln('No bookmarks found.');
       } else {
         for (final bookmark in bookmarks) {
-          stdout.writeln('Bookmark: ${bookmark.title} (${bookmark.url})');
+          stdout.writeln('Bookmark: [${bookmark.id}] ${bookmark.title} (${bookmark.url})');
         }
       }
     } catch (e) {

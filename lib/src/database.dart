@@ -63,11 +63,16 @@ class AppDatabase extends _$AppDatabase {
   /// Retrieves a list of bookmarks from the database.
   ///
   /// The [limit] parameter specifies the maximum number of bookmarks to return.
-  /// By default, it is set to 10.
+  /// By default, it is set to 10. The [isValid] parameter specifies whether to filter
+  /// bookmarks based on their validity.
   ///
   /// Returns a [Future] that completes with a list of [Bookmark] objects.
-  Future<List<Bookmark>> getBookmarks({int limit = 10}) async {
-    return (select(bookmarks)..limit(limit)).get();
+  Future<List<Bookmark>> getBookmarks({int limit = 10, bool? isValid}) async {
+    final query = select(bookmarks)..limit(limit);
+    if (isValid != null) {
+      query.where((tbl) => tbl.isValid.equals(isValid));
+    }
+    return query.get();
   }
 
   /// Retrieves a list of bookmarks by tag ID.
