@@ -50,7 +50,7 @@ class AddCommand extends Command<int> {
       final uri = cleanUrl(uri: Uri.parse(options.rest[0]));
       final meta = await fetchWebpage(
         uri: uri,
-        userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:134.0) Gecko/20100101 Firefox/134.0',
+        userAgent: _ctx.config.userAgent,
       );
       Uri? finalUrl;
       if (meta.finalUrl != null) {

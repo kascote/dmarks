@@ -94,6 +94,42 @@ class AppDatabase extends _$AppDatabase {
     return rc?.id;
   }
 
+  /// Retrieves a list of tags from the database.
+  /// Optional parameters [tagList] specifies a list of tags to retrieve and [countFilter] specifies a filter for the number of bookmarks tagged.
+  Future<List<(Tag, int)>> getTags({List<String>? tagList, String? countFilter}) async {
+    final query = select(tags).join([
+      leftOuterJoin(bookmarkTags, bookmarkTags.tagId.equalsExp(tags.id)),
+    ]);
+
+    if (tagList != null && tagList.isNotEmpty) {
+      query.where(tags.name.isIn(tagList));
+    }
+
+    final totBookmarksCol = bookmarkTags.bookmarkId.count();
+    final results = await (query
+          ..groupBy([tags.id])
+          ..addColumns([totBookmarksCol])
+          ..orderBy([OrderingTerm(expression: tags.name)]))
+        .get();
+
+    final operator = countFilter != null ? countFilter[0] : null;
+    final count = countFilter != null ? int.tryParse(countFilter.substring(1)) : null;
+
+    return results.fold<List<(Tag, int)>>([], (acc, row) {
+      final tag = row.readTable(tags);
+      final tagCount = row.read(totBookmarksCol) ?? 0;
+
+      if (countFilter == null ||
+          (operator == '>' && tagCount > count!) ||
+          (operator == '<' && tagCount < count!) ||
+          (operator == '=' && tagCount == count!)) {
+        acc.add((tag, tagCount));
+      }
+
+      return acc;
+    });
+  }
+
   /// Adds a new tag to the database.
   ///
   /// The [tag] parameter is required.
