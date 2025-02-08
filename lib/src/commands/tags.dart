@@ -14,6 +14,7 @@ class TagsCommand extends Command<int> {
   TagsCommand(this._ctx) {
     addSubcommand(ListTagsCommand(_ctx));
     addSubcommand(AddTagCommand(_ctx));
+    addSubcommand(RemoveTagCommand(_ctx));
   }
 
   @override
@@ -126,6 +127,51 @@ class AddTagCommand extends Command<int> {
         if (tag.isNotEmpty) {
           final tagId = await database.checkAddTag(tag: tag);
           await database.addBookmarkTag(bookmarkId: bookmarkId, tagId: tagId);
+        }
+      }
+    } catch (e) {
+      stderr.writeln(e);
+      exitCode = ExitCode.error.value;
+    } finally {
+      await database.close();
+    }
+
+    return exitCode;
+  }
+}
+
+/// Remove tags from a bookmark
+class RemoveTagCommand extends Command<int> {
+  final Context _ctx;
+
+  /// Creates a new RemoveTagCommand
+  RemoveTagCommand(this._ctx) {
+    argParser
+      ..addOption('bookmarkId', abbr: 'b', help: 'Bookmark ID')
+      ..addOption('tags', abbr: 't', help: 'Tags to remove, comma separated');
+  }
+
+  @override
+  String get description => 'Remove tags from a bookmark';
+
+  @override
+  String get name => 'remove';
+
+  @override
+  Future<int> run() async {
+    var exitCode = ExitCode.success.value;
+    final options = argResults!;
+    final database = AppDatabase();
+
+    try {
+      final bookmarkId = int.parse(options['bookmarkId'] as String);
+      final tags = (options['tags'] as String).split(',').map((tag) => tag.trim()).toList();
+      for (final tag in tags) {
+        if (tag.isNotEmpty) {
+          final tagId = await database.tagExists(tag: tag);
+          if (tagId != null) {
+            await database.removeBookmarkTag(bookmarkId: bookmarkId, tagId: tagId);
+          }
         }
       }
     } catch (e) {
