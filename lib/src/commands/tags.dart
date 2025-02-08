@@ -164,18 +164,34 @@ class RemoveTagCommand extends Command<int> {
     final database = AppDatabase();
 
     try {
-      final bookmarkId = int.parse(options['bookmarkId'] as String);
+      final bookmarkId = options['bookmarkId'] != null ? int.parse(options['bookmarkId'] as String) : null;
       final tags = (options['tags'] as String).split(',').map((tag) => tag.trim()).toList();
+
+      if (bookmarkId == null) {
+        stdout.write('Are you sure you want to remove the tags from all bookmarks? (y/n): ');
+        final confirmation = stdin.readLineSync();
+        if (confirmation?.toLowerCase() != 'y') {
+          stdout.writeln('Operation cancelled.');
+          return ExitCode.success.value;
+        }
+      }
+
       for (final tag in tags) {
         if (tag.isNotEmpty) {
           final tagId = await database.tagExists(tag: tag);
           if (tagId != null) {
-            await database.removeBookmarkTag(bookmarkId: bookmarkId, tagId: tagId);
+            if (bookmarkId != null) {
+              await database.removeBookmarkTag(bookmarkId: bookmarkId, tagId: tagId);
+            } else {
+              await database.removeTagFromAllBookmarks(tagId: tagId);
+            }
           }
         }
       }
-    } catch (e) {
-      stderr.writeln(e);
+    } catch (e, st) {
+      stderr
+        ..writeln(e)
+        ..writeln(st);
       exitCode = ExitCode.error.value;
     } finally {
       await database.close();

@@ -194,6 +194,19 @@ class AppDatabase extends _$AppDatabase {
         .go();
   }
 
+  /// Removes a tag from all bookmarks.
+  ///
+  /// The [tagId] parameter is required.
+  ///
+  /// Returns the number of rows affected.
+  Future<int> removeTagFromAllBookmarks({required int tagId}) async {
+    return (delete(bookmarkTags)
+          ..where(
+            (tbl) => tbl.tagId.equals(tagId),
+          ))
+        .go();
+  }
+
   /// Updates an existing bookmark.
   ///
   /// The [bookmark] parameter is required.
