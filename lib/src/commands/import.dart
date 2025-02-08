@@ -19,7 +19,8 @@ class ImportCommand extends Command<int> {
   ImportCommand(this._ctx) {
     argParser
       ..addOption('path', abbr: 'p', help: 'file path to import bookmarks from', mandatory: true)
-      ..addOption('type', abbr: 't', help: 'format to use (values: firefox | pinboard)', mandatory: true);
+      ..addOption('type', abbr: 't', help: 'format to use (values: firefox | pinboard)', mandatory: true)
+      ..addOption('tag', abbr: 'g', help: 'tag to add to all imported bookmarks (default: current date)');
   }
 
   @override
@@ -55,13 +56,15 @@ class ImportCommand extends Command<int> {
     var exitCode = ExitCode.success.value;
     final jsonString = await file.readAsString();
     final database = AppDatabase();
+    final tagOption = options['tag'] as String?;
+    final tag = tagOption?.isNotEmpty ?? true ? tagOption : DateTime.now().toIso8601String().split('T').first;
 
     try {
       switch (options['type']) {
         case 'firefox':
-          await _firefoxImport(database, jsonString);
+          await _firefoxImport(database, jsonString, tag);
         case 'pinboard':
-          await _pinboardImport(database, jsonString);
+          await _pinboardImport(database, jsonString, tag);
       }
     } catch (e, st) {
       stderr
@@ -75,7 +78,7 @@ class ImportCommand extends Command<int> {
     return exitCode;
   }
 
-  Future<void> _firefoxImport(AppDatabase database, String jsonString) async {
+  Future<void> _firefoxImport(AppDatabase database, String jsonString, String? tag) async {
     final parser = FirefoxParser();
 
     for (final bookmark in parser.parseJson(jsonString)) {
@@ -85,6 +88,9 @@ class ImportCommand extends Command<int> {
         final tags = <String>[];
         if (bookmark.folder.isNotEmpty) {
           bookmark.folder.split('/').forEach(tags.add);
+        }
+        if (tag != null) {
+          tags.add(tag);
         }
         await database.addBookmark(
           url: sanitizedUrl.toString(),
@@ -96,7 +102,7 @@ class ImportCommand extends Command<int> {
     }
   }
 
-  Future<void> _pinboardImport(AppDatabase database, String jsonString) async {
+  Future<void> _pinboardImport(AppDatabase database, String jsonString, String? tag) async {
     final parser = PinboardParser();
 
     for (final bookmark in parser.parseJson(jsonString)) {
@@ -106,6 +112,9 @@ class ImportCommand extends Command<int> {
         final tags = <String>[];
         if (bookmark.folder.isNotEmpty) {
           bookmark.folder.split(' ').forEach(tags.add);
+        }
+        if (tag != null) {
+          tags.add(tag);
         }
         await database.addBookmark(
           url: sanitizedUrl.toString(),
