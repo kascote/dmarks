@@ -3,6 +3,7 @@ import 'dart:io' as io;
 import 'package:args/command_runner.dart';
 
 import 'commands/add.dart';
+import 'commands/bookmark.dart';
 import 'commands/import.dart';
 import 'commands/list.dart';
 import 'commands/tags.dart';
@@ -45,7 +46,8 @@ class App {
       ..addCommand(ImportCommand(_ctx))
       ..addCommand(ListCommand(_ctx))
       ..addCommand(ValidateCommand(_ctx))
-      ..addCommand(TagsCommand(_ctx));
+      ..addCommand(TagsCommand(_ctx))
+      ..addCommand(BookmarkCommand(_ctx));
   }
 
   /// Run the application

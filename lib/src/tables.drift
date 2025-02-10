@@ -9,7 +9,8 @@ CREATE TABLE bookmarks (
     favicon_url TEXT,
     read_time INTEGER,
     is_favorite BOOLEAN DEFAULT FALSE,
-    to_read BOOLEAN DEFAULT FALSE
+    to_read BOOLEAN DEFAULT FALSE,
+    deleted_at TEXT
 );
 
 CREATE TABLE tags (

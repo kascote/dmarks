@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   Future<List<Bookmark>> getBookmarks({int limit = 10, bool? isValid}) async {
     final query = select(bookmarks)..limit(limit);
     if (isValid != null) {
-      query.where((tbl) => tbl.isValid.equals(isValid));
+      query.where((tbl) => tbl.isValid.equals(isValid) & tbl.deletedAt.isNull());
     }
     return query.get();
   }
@@ -217,6 +217,19 @@ class AppDatabase extends _$AppDatabase {
   /// The [bookmark] parameter is required.
   Future<void> updateBookmark({required Bookmark bookmark}) async {
     await update(bookmarks).replace(bookmark);
+  }
+
+  /// Soft deletes a bookmark by ID.
+  ///
+  /// The [bookmarkId] parameter is required.
+  ///
+  /// Returns the number of rows affected.
+  Future<int> softDeleteBookmark({required int bookmarkId}) async {
+    return (update(bookmarks)..where((tbl) => tbl.id.equals(bookmarkId))).write(
+      BookmarksCompanion(
+        deletedAt: Value(DateTime.now().toIso8601String()),
+      ),
+    );
   }
 
   /// Streams bookmarks in batches.
