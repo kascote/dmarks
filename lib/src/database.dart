@@ -314,4 +314,24 @@ class AppDatabase extends _$AppDatabase {
     final results = await query.get();
     return results.map((row) => row.readTable(bookmarks)).toList();
   }
+
+  /// Retrieves a bookmark by ID.
+  ///
+  /// The [id] parameter specifies the ID of the bookmark.
+  ///
+  /// Returns a [Future] that completes with the [Bookmark] object if found, otherwise null.
+  Future<Bookmark?> getBookmarkById(int id) async {
+    return (select(bookmarks)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
+  }
+
+  /// Updates the URL of an existing bookmark.
+  ///
+  /// The [id] and [url] parameters are required.
+  Future<void> updateBookmarkUrl({required int id, required String url}) async {
+    await (update(bookmarks)..where((tbl) => tbl.id.equals(id))).write(
+      BookmarksCompanion(
+        url: Value(url),
+      ),
+    );
+  }
 }
