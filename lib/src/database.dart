@@ -243,6 +243,7 @@ class AppDatabase extends _$AppDatabase {
     int? batchLimit,
     List<String>? tagList,
     DateTime? lastCheckedSince,
+    bool onlyInvalids = false,
   }) async* {
     var batchRemaining = batchLimit ?? -1;
     if (batchRemaining == 0) return;
@@ -251,7 +252,7 @@ class AppDatabase extends _$AppDatabase {
     final tagFilter = tagList != null && tagList.isNotEmpty ? _createTagFilter(tagList) : null;
 
     do {
-      final bookmarksInBatch = await _fetchBookmarksBatch(lastId, batch, tagFilter, lastCheckedSince);
+      final bookmarksInBatch = await _fetchBookmarksBatch(lastId, batch, tagFilter, lastCheckedSince, onlyInvalids);
       if (bookmarksInBatch.isEmpty) break;
 
       lastId = bookmarksInBatch.last.id;
@@ -290,6 +291,7 @@ class AppDatabase extends _$AppDatabase {
     int batch,
     Subquery<TypedResult>? tagFilter,
     DateTime? lastCheckedSince,
+    bool onlyInvalids,
   ) async {
     final query = select(bookmarks).join([
       if (tagFilter != null)
@@ -301,10 +303,11 @@ class AppDatabase extends _$AppDatabase {
     ])
       ..where(
         bookmarks.id.isBiggerThanValue(lastId) &
-            bookmarks.isValid.isValue(true) &
+            bookmarks.isValid.isValue(!onlyInvalids) &
             (bookmarks.lastChecked.isNull() |
                 bookmarks.lastChecked.isSmallerThanValue(
-                    lastCheckedSince?.toIso8601String() ?? DateTime.now().beginningOfDate().toIso8601String())),
+                  lastCheckedSince?.toIso8601String() ?? DateTime.now().beginningOfDate().toIso8601String(),
+                )),
       )
       ..orderBy([
         OrderingTerm(expression: bookmarks.id),
@@ -321,7 +324,7 @@ class AppDatabase extends _$AppDatabase {
   ///
   /// Returns a [Future] that completes with the [Bookmark] object if found, otherwise null.
   Future<Bookmark?> getBookmarkById(int id) async {
-    return (select(bookmarks)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
+    return (select(bookmarks)..where((tbl) => tbl.id.equals(id) & tbl.deletedAt.isNull())).getSingleOrNull();
   }
 
   /// Updates the URL of an existing bookmark.
@@ -331,6 +334,8 @@ class AppDatabase extends _$AppDatabase {
     await (update(bookmarks)..where((tbl) => tbl.id.equals(id))).write(
       BookmarksCompanion(
         url: Value(url),
+        isValid: const Value(true),
+        lastChecked: const Value(null),
       ),
     );
   }
