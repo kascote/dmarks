@@ -44,6 +44,7 @@ class AppDatabase extends _$AppDatabase {
             title: title,
             description: Value(description),
             createdAt: Value(dateAdded?.toIso8601String() ?? DateTime.now().toIso8601String()),
+            toRead: Value(toRead),
           ),
         );
 
