@@ -13,7 +13,10 @@ class DeleteCommand extends Command<int> {
 
   /// Creates a new DeleteBookmarkCommand
   DeleteCommand(this._ctx) {
-    argParser.addOption('ids', abbr: 'i', help: 'Comma-separated list of bookmark IDs');
+    argParser
+      ..addOption('ids', abbr: 'i', help: 'Comma-separated list of bookmark IDs')
+      ..addFlag('force', abbr: 'f', help: 'Force delete bookmarks that are already soft deleted', negatable: false)
+      ..addFlag('restore', abbr: 'r', help: 'Restore bookmarks that are deleted', negatable: false);
   }
 
   @override
@@ -27,11 +30,17 @@ class DeleteCommand extends Command<int> {
     var exitCode = ExitCode.success.value;
     final options = argResults!;
     final database = AppDatabase();
+    final forceDelete = options.flag('force');
+    final restore = options.flag('restore');
 
     try {
       final ids = options.getListInt('ids');
       for (final id in ids) {
-        await database.softDeleteBookmark(bookmarkId: id);
+        if (restore) {
+          await database.restoreBookmark(bookmarkId: id);
+        } else {
+          await database.softDeleteBookmark(bookmarkId: id, forceDelete: forceDelete);
+        }
       }
     } catch (e) {
       stderr.writeln(e);

@@ -223,13 +223,31 @@ class AppDatabase extends _$AppDatabase {
 
   /// Soft deletes a bookmark by ID.
   ///
+  /// The [bookmarkId] parameter is required. The [forceDelete] parameter specifies whether to
+  /// permanently delete the bookmark if it is already soft deleted.
+  ///
+  /// Returns the number of rows affected.
+  Future<int> softDeleteBookmark({required int bookmarkId, bool forceDelete = false}) async {
+    if (forceDelete) {
+      return (delete(bookmarks)..where((tbl) => tbl.id.equals(bookmarkId))).go();
+    } else {
+      return (update(bookmarks)..where((tbl) => tbl.id.equals(bookmarkId))).write(
+        BookmarksCompanion(
+          deletedAt: Value(DateTime.now().toIso8601String()),
+        ),
+      );
+    }
+  }
+
+  /// Restore a bookmark by ID.
+  ///
   /// The [bookmarkId] parameter is required.
   ///
   /// Returns the number of rows affected.
-  Future<int> softDeleteBookmark({required int bookmarkId}) async {
+  Future<int> restoreBookmark({required int bookmarkId}) async {
     return (update(bookmarks)..where((tbl) => tbl.id.equals(bookmarkId))).write(
-      BookmarksCompanion(
-        deletedAt: Value(DateTime.now().toIso8601String()),
+      const BookmarksCompanion(
+        deletedAt: Value(null),
       ),
     );
   }
