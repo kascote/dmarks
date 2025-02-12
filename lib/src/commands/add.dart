@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 
 import '../app.dart';
 import '../database.dart';
+import '../extensions/arg_results.dart';
 import '../shared/clean.dart';
 import '../shared/exit_code.dart';
 import '../shared/fetch_webpage.dart';
@@ -14,7 +15,13 @@ class AddCommand extends Command<int> {
 
   /// Creates a new AddCommand
   AddCommand(this._ctx) {
-    argParser.addOption('tags', abbr: 't', help: 'Tags for the bookmark, comma separated');
+    argParser
+      ..addOption('url', abbr: 'u', help: 'URL to add', mandatory: true)
+      ..addOption(
+        'tags',
+        abbr: 't',
+        help: 'Tags for the bookmark, comma separated, enclose in quotes for a correct parse',
+      );
   }
 
   @override
@@ -35,37 +42,39 @@ class AddCommand extends Command<int> {
   Future<int> run() async {
     final options = argResults!;
 
-    if (options.rest.isEmpty) {
-      usageException('must specify an URL');
-    }
+    if (!options.wasParsed('url')) usageException('must specify an URL');
 
-    if (options.rest.length > 1) {
-      usageException('too many arguments');
-    }
+    final url = Uri.tryParse(options['url'] as String);
+    if (url == null) usageException('invalid URL');
 
     var exitCode = ExitCode.success.value;
     final database = AppDatabase();
 
     try {
-      final uri = cleanUrl(uri: Uri.parse(options.rest[0]));
+      final uri = cleanUrl(uri: url);
+
+      final uriExists = await database.bookmarkExists(url: uri.toString());
+      if (uriExists != null) {
+        stderr.writeln('Bookmark already exists');
+        return ExitCode.error.value;
+      }
+
       final meta = await fetchWebpage(
         uri: uri,
         userAgent: _ctx.config.userAgent,
       );
+
+      /// to get the final redirect URL
       Uri? finalUrl;
       if (meta.finalUrl != null) {
         finalUrl = cleanUrl(uri: meta.finalUrl!);
       }
 
       await database.transaction(() async {
-        final tags = <String>[];
-        if (options['tags'] != null) {
-          final tagsToAdd = options['tags'] as String;
-          tags.addAll(tagsToAdd.split(','));
-        }
+        final tags = options.getList('tags');
 
         await database.addBookmark(
-          url: meta.url.toString(),
+          url: finalUrl?.toString() ?? meta.url.toString(),
           title: meta.title,
           description: meta.description,
           tags: tags,
@@ -74,7 +83,7 @@ class AddCommand extends Command<int> {
 
       stdout.writeln('Bookmark added\n'
           'url: ${meta.url}\n'
-          'finalUrl: ${finalUrl ?? 'none'}\n'
+          'finalUrl: ${finalUrl ?? 'same'}\n'
           'title: ${meta.title}\n'
           'description: ${meta.description}\n'
           'tags: ${options['tags'] ?? 'none'}\n');

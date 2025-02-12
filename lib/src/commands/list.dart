@@ -5,6 +5,7 @@ import 'package:dmarks/src/shared/exit_code.dart';
 
 import '../app.dart';
 import '../database.dart';
+import '../extensions/arg_results.dart';
 
 /// List Bookmarks
 class ListCommand extends Command<int> {
@@ -13,7 +14,7 @@ class ListCommand extends Command<int> {
   /// Creates a new ListCommand
   ListCommand(this._ctx) {
     argParser
-      ..addOption('limit', abbr: 'l', help: 'Limit the number of bookmarks to list', defaultsTo: '10')
+      ..addOption('limit', abbr: 'l', help: 'Limit the number of bookmarks to list')
       ..addFlag('invalid', abbr: 'i', help: 'List only invalid bookmarks', negatable: false);
   }
 
@@ -26,15 +27,20 @@ class ListCommand extends Command<int> {
   @override
   Future<int> run() async {
     final options = argResults!;
-    var limit = 10;
+    var limit = -1;
     var isValid = true;
 
     if (options.wasParsed('limit')) {
-      limit = int.tryParse(options['limit']! as String) ?? 10;
-      if (limit <= 0) {
+      final tmp = options.getInt('limit');
+      if (tmp == null) {
+        stderr.writeln('Invalid limit value.');
+        return ExitCode.error.value;
+      }
+      if (tmp <= 0) {
         stderr.writeln('Limit must be greater than zero.');
         return ExitCode.error.value;
       }
+      limit = tmp;
     }
 
     if (options['invalid'] as bool) {
@@ -50,8 +56,9 @@ class ListCommand extends Command<int> {
         stdout.writeln('No bookmarks found.');
       } else {
         for (final bookmark in bookmarks) {
-          stdout.writeln('Bookmark: [${bookmark.id}] ${bookmark.title} (${bookmark.url})');
+          stdout.writeln('[${bookmark.id}] ${bookmark.title} (${bookmark.url})');
         }
+        stdout.writeln('Total: ${bookmarks.length}');
       }
     } catch (e) {
       stderr.writeln('Error: $e');

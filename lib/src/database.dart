@@ -117,12 +117,12 @@ class AppDatabase extends _$AppDatabase {
   /// Retrieves a list of tags from the database.
   /// Optional parameters [tagList] specifies a list of tags to retrieve and
   /// [countFilter] specifies a filter for the number of bookmarks tagged.
-  Future<List<(Tag, int)>> getTags({List<String>? tagList, String? countFilter}) async {
+  Future<List<(Tag, int)>> getTags({required List<String> tagList, String? countFilter}) async {
     final query = select(tags).join([
       leftOuterJoin(bookmarkTags, bookmarkTags.tagId.equalsExp(tags.id)),
     ]);
 
-    if (tagList != null && tagList.isNotEmpty) {
+    if (tagList.isNotEmpty) {
       query.where(tags.name.isIn(tagList));
     }
 

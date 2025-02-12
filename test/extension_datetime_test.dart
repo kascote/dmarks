@@ -31,7 +31,7 @@ void main() {
       // Arrange
       final dates = [
         DateTime(2024, 2, 2, 14, 30, 45, 500), // Regular time
-        DateTime(2024, 2, 2, 0, 0, 0, 0), // Start of day
+        DateTime(2024, 2, 2), // Start of day
         DateTime(2024, 2, 2, 23, 59, 59, 998), // Just before end of day
       ];
 
@@ -52,25 +52,25 @@ void main() {
 
     test('handles edge cases', () {
       // Test leap year
-      final leapYearDate = DateTime(2024, 2, 29, 12, 0);
+      final leapYearDate = DateTime(2024, 2, 29, 12);
       expect(leapYearDate.beginningOfDate().day, equals(29));
       expect(leapYearDate.endOfDate().day, equals(29));
 
       // Test year boundary
-      final yearEnd = DateTime(2024, 12, 31, 12, 0);
+      final yearEnd = DateTime(2024, 12, 31, 12);
       expect(yearEnd.beginningOfDate().year, equals(2024));
       expect(yearEnd.endOfDate().year, equals(2024));
 
       // Test month boundary
-      final monthEnd = DateTime(2024, 1, 31, 12, 0);
+      final monthEnd = DateTime(2024, 1, 31, 12);
       expect(monthEnd.beginningOfDate().month, equals(1));
       expect(monthEnd.endOfDate().month, equals(1));
     });
 
     test('maintains UTC status', () {
       // Arrange
-      final utcDate = DateTime.utc(2024, 2, 2, 12, 0);
-      final localDate = DateTime(2024, 2, 2, 12, 0);
+      final utcDate = DateTime.utc(2024, 2, 2, 12);
+      final localDate = DateTime(2024, 2, 2, 12);
 
       // Act & Assert
       expect(utcDate.beginningOfDate().isUtc, isTrue);

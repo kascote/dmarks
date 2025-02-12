@@ -3,10 +3,11 @@ import 'dart:io' as io;
 import 'package:args/command_runner.dart';
 
 import 'commands/add.dart';
-import 'commands/bookmark.dart';
+import 'commands/delete.dart';
 import 'commands/import.dart';
 import 'commands/list.dart';
 import 'commands/tags.dart';
+import 'commands/update.dart';
 import 'commands/validate.dart';
 import 'config.dart';
 import 'shared/exit_code.dart';
@@ -47,7 +48,8 @@ class App {
       ..addCommand(ListCommand(_ctx))
       ..addCommand(ValidateCommand(_ctx))
       ..addCommand(TagsCommand(_ctx))
-      ..addCommand(BookmarkCommand(_ctx));
+      ..addCommand(DeleteCommand(_ctx))
+      ..addCommand(UpdateCommand(_ctx));
   }
 
   /// Run the application

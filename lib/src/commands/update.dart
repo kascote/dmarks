@@ -28,8 +28,13 @@ class UpdateCommand extends Command<int> {
   Future<int> run() async {
     final options = argResults!;
 
-    if (options['id'] == null || options['url'] == null) {
+    if (!options.wasParsed('id') || !options.wasParsed('url')) {
       usageException('must specify both an ID and a URL');
+    }
+
+    final uri = Uri.tryParse(options['url'] as String);
+    if (uri == null) {
+      usageException('invalid URL, please verify is correct or enclose in quotes');
     }
 
     var exitCode = ExitCode.success.value;
@@ -37,7 +42,7 @@ class UpdateCommand extends Command<int> {
 
     try {
       final id = int.parse(options['id'] as String);
-      final newUrl = cleanUrl(uri: Uri.parse(options['url'] as String));
+      final newUrl = cleanUrl(uri: uri);
 
       final bookmark = await database.getBookmarkById(id);
       if (bookmark == null) {
@@ -45,7 +50,6 @@ class UpdateCommand extends Command<int> {
         exitCode = ExitCode.error.value;
       } else {
         await database.updateBookmarkUrl(id: id, url: newUrl.toString());
-        stdout.writeln('Bookmark updated\nID: $id\nNew URL: $newUrl');
       }
     } catch (e) {
       stderr.writeln(e);

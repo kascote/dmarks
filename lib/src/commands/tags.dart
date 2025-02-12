@@ -4,6 +4,7 @@ import 'package:args/command_runner.dart';
 
 import '../app.dart';
 import '../database.dart';
+import '../extensions/arg_results.dart';
 import '../shared/exit_code.dart';
 
 /// Tags handling
@@ -39,7 +40,7 @@ class ListTagsCommand extends Command<int> {
     argParser
       ..addOption('filter', abbr: 'f', help: 'Filter tags, comma separated')
       ..addOption('count', abbr: 'c', help: 'Filter tags by bookmark count (e.g., >5, <10, =3)')
-      ..addFlag('list-bookmarks', abbr: 'b', help: 'List bookmarks for each tag');
+      ..addFlag('bookmarks', abbr: 'b', help: 'List bookmarks for each tag');
   }
 
   @override
@@ -55,9 +56,9 @@ class ListTagsCommand extends Command<int> {
     final database = AppDatabase();
 
     try {
-      final tagsFilter = options['filter'] != null ? (options['filter'] as String).split(',') : null;
-      final countFilter = options['count'] != null ? options['count'] as String : null;
-      final listBookmarks = options['list-bookmarks'] as bool;
+      final tagsFilter = options.getList('filter');
+      final countFilter = options.getString('count');
+      final listBookmarks = options.getBool('bookmarks');
       await _listTags(database, tagsFilter, countFilter, listBookmarks);
     } catch (e) {
       stderr.writeln(e);
@@ -70,7 +71,11 @@ class ListTagsCommand extends Command<int> {
   }
 
   Future<void> _listTags(
-      AppDatabase database, List<String>? tagsFilter, String? countFilter, bool listBookmarks) async {
+    AppDatabase database,
+    List<String> tagsFilter,
+    String? countFilter,
+    bool listBookmarks,
+  ) async {
     final tags = await database.getTags(tagList: tagsFilter, countFilter: countFilter);
     if (tags.isEmpty) {
       stdout.writeln('No tags found.');
