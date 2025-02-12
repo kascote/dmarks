@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import '../app.dart';
 import '../config.dart';
 import '../database.dart';
+import '../extensions/arg_results.dart';
 import '../extensions/datetime.dart';
 import '../shared/clean.dart';
 import '../shared/fetch_webpage.dart';
@@ -22,7 +23,8 @@ class ValidateCommand extends Command<int> {
       ..addOption('tags', abbr: 't', help: 'Validate bookmarks with this tags, comma separated, only need to have one')
       ..addOption('bail', abbr: 'b', help: 'Stop on the first error', defaultsTo: 'false')
       ..addOption('batch', abbr: 'a', help: 'how many bookmarks to process at a time', defaultsTo: '10')
-      ..addOption('batchLimit', abbr: 'l', help: 'how iterations to process (batch * batchLimit)', defaultsTo: '10');
+      ..addOption('batchLimit', abbr: 'l', help: 'how iterations to process (batch * batchLimit)', defaultsTo: '10')
+      ..addFlag('invalid', abbr: 'n', help: 'Validate only invalid bookmarks', negatable: false);
   }
 
   @override
@@ -36,19 +38,13 @@ class ValidateCommand extends Command<int> {
     final options = argResults!;
     final database = AppDatabase();
     var exitCode = ExitCode.success.value;
-    var batch = 10;
-    var batchLimit = 10;
-    var bail = false;
+    final batch = options.getInt('batch', defaultValue: Config().batchSize)!;
+    final batchLimit = options.getInt('batchLimit', defaultValue: Config().batchLimit)!;
+    final bail = options.getBool('bail');
+    final tags = options.getList('tags');
     DateTime? lastCheckedSince;
-    final tags = <String>[];
-
-    if (options.wasParsed('batch')) batch = int.tryParse(options['batch']! as String) ?? Config().batchSize;
-    if (options.wasParsed('batchLimit')) {
-      batchLimit = int.tryParse(options['batchLimit']! as String) ?? Config().batchLimit;
-    }
-    if (options.wasParsed('bail')) bail = (options['bail']! as String) == 'true';
-    if (options.wasParsed('tags')) tags.addAll(_makeListFromOptions(options['tags']! as String));
     if (options.wasParsed('since')) lastCheckedSince = DateTime.tryParse(options['since']! as String);
+    final onlyInvalids = options.flag('invalid');
 
     try {
       await for (final batch in database.getBookmarksInBatch(
@@ -56,6 +52,7 @@ class ValidateCommand extends Command<int> {
         batchLimit: batchLimit,
         tagList: tags,
         lastCheckedSince: lastCheckedSince,
+        onlyInvalids: onlyInvalids,
       )) {
         final futures = <Future<bool>>[];
         for (final bookmark in batch) {
@@ -117,8 +114,4 @@ class ValidateCommand extends Command<int> {
       return false;
     }
   }
-}
-
-List<String> _makeListFromOptions(String options) {
-  return options.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
 }
