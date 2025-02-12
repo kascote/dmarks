@@ -67,9 +67,11 @@ class AppDatabase extends _$AppDatabase {
   /// bookmarks based on their validity.
   ///
   /// Returns a [Future] that completes with a list of [Bookmark] objects.
-  Future<List<Bookmark>> getBookmarks({int limit = 10, bool? isValid}) async {
+  Future<List<Bookmark>> getBookmarks({int limit = 10, bool isValid = true, bool isDeleted = false}) async {
     final query = select(bookmarks)..limit(limit);
-    if (isValid != null) {
+    if (isDeleted) {
+      query.where((tbl) => tbl.deletedAt.isNotNull());
+    } else {
       query.where((tbl) => tbl.isValid.equals(isValid) & tbl.deletedAt.isNull());
     }
     return query.get();
