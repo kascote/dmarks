@@ -68,8 +68,10 @@ class AppDatabase extends _$AppDatabase {
   /// bookmarks based on their validity.
   ///
   /// Returns a [Future] that completes with a list of [Bookmark] objects.
-  Future<List<Bookmark>> getBookmarks({int limit = 10, bool isValid = true, bool isDeleted = false}) async {
-    final query = select(bookmarks)..limit(limit);
+  Future<List<Bookmark>> getBookmarks({int limit = -1, bool isValid = true, bool isDeleted = false}) async {
+    final query = select(bookmarks);
+    if (limit > 0) query.limit(limit);
+
     if (isDeleted) {
       query.where((tbl) => tbl.deletedAt.isNotNull());
     } else {
@@ -88,6 +90,22 @@ class AppDatabase extends _$AppDatabase {
       innerJoin(bookmarkTags, bookmarkTags.bookmarkId.equalsExp(bookmarks.id)),
     ])
       ..where(bookmarkTags.tagId.equals(tagId));
+
+    final results = await query.get();
+    return results.map((row) => row.readTable(bookmarks)).toList();
+  }
+
+  /// Retrieves a list of bookmarks by multiple tags.
+  ///
+  /// The [tags] parameter specifies a list of tag names.
+  ///
+  /// Returns a [Future] that completes with a list of [Bookmark] objects.
+  Future<List<Bookmark>> getBookmarksByTags(List<String> tagList) async {
+    final query = select(bookmarks).join([
+      innerJoin(bookmarkTags, bookmarkTags.bookmarkId.equalsExp(bookmarks.id)),
+      innerJoin(tags, tags.id.equalsExp(bookmarkTags.tagId)),
+    ])
+      ..where(tags.name.isIn(tagList));
 
     final results = await query.get();
     return results.map((row) => row.readTable(bookmarks)).toList();
