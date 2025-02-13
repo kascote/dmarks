@@ -13,6 +13,7 @@ dependencies:
   drift: ^2.24.0
   sqlite3: ^2.7.2
   args: ^2.6.0
+  punycode_converter: ^0.2.1
   # path: ^1.8.0
 
 dev_dependencies:
