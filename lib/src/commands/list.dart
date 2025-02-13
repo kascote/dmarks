@@ -16,7 +16,8 @@ class ListCommand extends Command<int> {
     argParser
       ..addFlag('invalid', abbr: 'v', help: 'List only invalid bookmarks', negatable: false)
       ..addFlag('deleted', abbr: 'd', help: 'List only deleted bookmarks', negatable: false)
-      ..addOption('tags', abbr: 't', help: 'List bookmarks by tags (separated by semicolons)');
+      ..addOption('tags', abbr: 't', help: 'List bookmarks by tags (separated by semicolons)')
+      ..addFlag('details', abbr: 's', help: 'Include more details about the bookmarks', negatable: false);
   }
 
   @override
@@ -31,6 +32,7 @@ class ListCommand extends Command<int> {
     final isInvalid = options.flag('invalid');
     final isDeleted = options.flag('deleted');
     final tags = options.getList('tags');
+    final includeDetails = options.flag('details');
 
     if (isDeleted && isInvalid) {
       stderr.writeln('Cannot list both invalid and deleted bookmarks.');
@@ -52,6 +54,14 @@ class ListCommand extends Command<int> {
       } else {
         for (final bookmark in bookmarks) {
           stdout.writeln('[${bookmark.id}] ${bookmark.title} (${bookmark.url})');
+          if (includeDetails) {
+            stdout
+              ..writeln('  Description: ${bookmark.description ?? 'N/A'}')
+              ..writeln('  Created At: ${bookmark.createdAt}')
+              ..writeln('  Last Checked: ${bookmark.lastChecked ?? 'N/A'}')
+              ..writeln('  Is Favorite: ${bookmark.isFavorite}')
+              ..writeln('  To Read: ${bookmark.toRead}');
+          }
         }
         stdout.writeln('Total: ${bookmarks.length}');
       }
