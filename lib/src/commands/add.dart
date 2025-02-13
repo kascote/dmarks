@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:punycode_converter/punycode_converter.dart' as puny;
 
 import '../app.dart';
 import '../database.dart';
@@ -44,8 +45,9 @@ class AddCommand extends Command<int> {
 
     if (!options.wasParsed('url')) usageException('Must specify a URL');
 
-    final url = Uri.tryParse(options['url'] as String);
+    var url = Uri.tryParse(options['url'] as String);
     if (url == null) usageException('Invalid URL');
+    url = url.punyEncoded;
 
     var exitCode = ExitCode.success.value;
     final database = AppDatabase();
@@ -70,10 +72,11 @@ class AddCommand extends Command<int> {
         finalUrl = cleanUrl(uri: meta.finalUrl!);
       }
 
+      var bookmarkId = 0;
       await database.transaction(() async {
         final tags = options.getList('tags');
 
-        await database.addBookmark(
+        bookmarkId = await database.addBookmark(
           url: finalUrl?.toString() ?? meta.url.toString(),
           title: meta.title,
           description: meta.description,
@@ -81,12 +84,14 @@ class AddCommand extends Command<int> {
         );
       });
 
-      stdout.writeln('Bookmark added\n'
-          'url: ${meta.url}\n'
-          'finalUrl: ${finalUrl ?? 'same'}\n'
-          'title: ${meta.title}\n'
-          'description: ${meta.description}\n'
-          'tags: ${options['tags'] ?? 'none'}\n');
+      stdout.writeln(
+        'id: $bookmarkId\n'
+        'url: ${meta.url}\n'
+        'finalUrl: ${finalUrl ?? 'same'}\n'
+        'title: ${meta.title}\n'
+        'description: ${meta.description}\n'
+        'tags: ${options['tags'] ?? 'none'}\n',
+      );
     } on WebpageMetadataException catch (e) {
       stderr.writeln('HTTP Error: ${e.message} (${e.statusCode})');
       exitCode = ExitCode.error.value;

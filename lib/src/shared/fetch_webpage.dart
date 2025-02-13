@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as parser;
 import 'package:http/http.dart' as http;
@@ -79,7 +81,8 @@ Future<WebpageMetadata> fetchWebpage({
     }
 
     // Parse HTML content
-    final document = parser.parse(response.body);
+    final bodyBytes = utf8.decode(response.bodyBytes);
+    final document = parser.parse(bodyBytes);
 
     return (
       url: uri,
