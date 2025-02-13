@@ -57,7 +57,7 @@ class ValidateCommand extends Command<int> {
         final futures = <Future<bool>>[];
         for (final bookmark in batch) {
           stdout.writeln('Bookmark: ${bookmark.id} ${bookmark.url}');
-          futures.add(_processBookmark(database, bookmark));
+          futures.add(validateBookmark(database, bookmark, _ctx.config));
         }
         final result = await Future.wait(futures);
         if (bail && result.any((r) => r == false)) {
@@ -79,39 +79,40 @@ class ValidateCommand extends Command<int> {
 
     return exitCode;
   }
+}
 
-  Future<bool> _processBookmark(AppDatabase database, Bookmark bm) async {
-    try {
-      final meta = await fetchWebpage(
-        uri: cleanUrl(uri: Uri.parse(bm.url)),
-        userAgent: _ctx.config.userAgent,
-        timeoutSeconds: _ctx.config.requestTimeout.inSeconds,
-        maxRedirects: _ctx.config.maxRedirects,
-        headers: _ctx.config.defaultHeaders,
-      );
-      Uri? finalUrl;
-      if (meta.finalUrl != null) {
-        finalUrl = cleanUrl(uri: meta.finalUrl!);
-      }
-
-      await database.updateBookmark(
-        bookmark: bm.copyWith(
-          url: finalUrl?.toString() ?? meta.url.toString(),
-          title: meta.title,
-          description: Value(meta.description),
-          lastChecked: Value(DateTime.now().beginningOfDate().toIso8601String()),
-        ),
-      );
-      return true;
-    } catch (e) {
-      stderr.writeln('Error ${bm.url}: $e');
-      await database.updateBookmark(
-        bookmark: bm.copyWith(
-          isValid: const Value(false),
-          lastChecked: Value(DateTime.now().beginningOfDate().toIso8601String()),
-        ),
-      );
-      return false;
+/// Validates a bookmark.
+Future<bool> validateBookmark(AppDatabase database, Bookmark bm, Config config) async {
+  try {
+    final meta = await fetchWebpage(
+      uri: cleanUrl(uri: Uri.parse(bm.url)),
+      userAgent: config.userAgent,
+      timeoutSeconds: config.requestTimeout.inSeconds,
+      maxRedirects: config.maxRedirects,
+      headers: config.defaultHeaders,
+    );
+    Uri? finalUrl;
+    if (meta.finalUrl != null) {
+      finalUrl = cleanUrl(uri: meta.finalUrl!);
     }
+
+    await database.updateBookmark(
+      bookmark: bm.copyWith(
+        url: finalUrl?.toString() ?? meta.url.toString(),
+        title: meta.title,
+        description: Value(meta.description),
+        lastChecked: Value(DateTime.now().beginningOfDate().toIso8601String()),
+      ),
+    );
+    return true;
+  } catch (e) {
+    stderr.writeln('Error ${bm.url}: $e');
+    await database.updateBookmark(
+      bookmark: bm.copyWith(
+        isValid: const Value(false),
+        lastChecked: Value(DateTime.now().beginningOfDate().toIso8601String()),
+      ),
+    );
+    return false;
   }
 }
