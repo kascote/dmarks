@@ -17,6 +17,24 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 1;
 
+  @override
+  MigrationStrategy get migration {
+    return MigrationStrategy(
+      onCreate: (m) async {
+        await m.createAll();
+      },
+      onUpgrade: (m, from, to) async {
+        // This is similar to the `onUpgrade` callback from sqflite. When
+        // migrating to drift, it should contain your existing migration logic.
+        // You can access the raw database by using `customStatement`
+      },
+      beforeOpen: (details) async {
+        await customStatement('pragma foreign_keys = ON;');
+        await customStatement('pragma encoding = "UTF-8";');
+      },
+    );
+  }
+
   static QueryExecutor _openConnection() {
     return NativeDatabase.createInBackground(File(Config().databasePath), logStatements: true);
   }
