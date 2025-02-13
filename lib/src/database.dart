@@ -357,6 +357,17 @@ class AppDatabase extends _$AppDatabase {
     return results.map((row) => row.readTable(bookmarks)).toList();
   }
 
+  /// Retrieves bookmarks by a list of IDs.
+  ///
+  /// The [ids] parameter specifies the list of bookmark IDs.
+  ///
+  /// Returns a [Future] that completes with a list of [Bookmark] objects if found, otherwise an empty list.
+  Future<List<Bookmark>> getBookmarksByIds(List<int> ids) async {
+    if (ids.isEmpty) return [];
+    final query = select(bookmarks)..where((tbl) => tbl.id.isIn(ids) & tbl.deletedAt.isNull());
+    return query.get();
+  }
+
   /// Retrieves a bookmark by ID.
   ///
   /// The [id] parameter specifies the ID of the bookmark.

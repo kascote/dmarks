@@ -16,8 +16,9 @@ class ListCommand extends Command<int> {
     argParser
       ..addFlag('invalid', abbr: 'v', help: 'List only invalid bookmarks', negatable: false)
       ..addFlag('deleted', abbr: 'd', help: 'List only deleted bookmarks', negatable: false)
+      ..addFlag('details', abbr: 's', help: 'Include more details about the bookmarks', negatable: false)
       ..addOption('tags', abbr: 't', help: 'List bookmarks by tags (separated by semicolons)')
-      ..addFlag('details', abbr: 's', help: 'Include more details about the bookmarks', negatable: false);
+      ..addOption('bookmarkId', abbr: 'i', help: 'List bookmarks by bookmarkId');
   }
 
   @override
@@ -33,6 +34,7 @@ class ListCommand extends Command<int> {
     final isDeleted = options.flag('deleted');
     final tags = options.getList('tags');
     final includeDetails = options.flag('details');
+    final bookmarkIds = options.getListInt('bookmarkId');
 
     if (isDeleted && isInvalid) {
       stderr.writeln('Cannot list both invalid and deleted bookmarks.');
@@ -45,6 +47,8 @@ class ListCommand extends Command<int> {
       List<Bookmark> bookmarks;
       if (tags.isNotEmpty) {
         bookmarks = await db.getBookmarksByTags(tags);
+      } else if (bookmarkIds.isNotEmpty) {
+        bookmarks = await db.getBookmarksByIds(bookmarkIds);
       } else {
         bookmarks = await db.getBookmarks(isValid: !isInvalid, isDeleted: isDeleted);
       }
