@@ -18,9 +18,9 @@ class ImportCommand extends Command<int> {
   /// Creates a new ImportCommand
   ImportCommand(this._ctx) {
     argParser
-      ..addOption('path', abbr: 'p', help: 'file path to import bookmarks from', mandatory: true)
-      ..addOption('format', abbr: 'f', help: 'format to use (values: firefox | pinboard)', mandatory: true)
-      ..addOption('tag', abbr: 't', help: 'tag to add to all imported bookmarks (default: current date)');
+      ..addOption('path', abbr: 'p', help: 'File path to import bookmarks from', mandatory: true)
+      ..addOption('format', abbr: 'f', help: 'Format to use (values: firefox | pinboard)', mandatory: true)
+      ..addOption('tag', abbr: 't', help: 'Tag to add to all imported bookmarks (default: current date)');
   }
 
   @override
@@ -37,20 +37,20 @@ class ImportCommand extends Command<int> {
     final options = argResults!;
 
     if (!options.wasParsed('path')) {
-      usageException('must specify a file path to the bookmarks file to import');
+      usageException('Must specify a file path to the bookmarks file to import');
     }
     if (!options.wasParsed('format')) {
-      usageException('must specify a parser format to use');
+      usageException('Must specify a parser format to use');
     }
 
     final file = File(options['path'] as String);
 
     if (!file.existsSync()) {
-      usageException('file not found: ${options['path']}');
+      usageException('File not found: ${options['path']}');
     }
 
     if (!_supportedFormats.contains(options['format'])) {
-      usageException('unsupported format: ${options['type']}, valid options are: ${_supportedFormats.join(', ')}');
+      usageException('Unsupported format: ${options['format']}, valid options are: ${_supportedFormats.join(', ')}');
     }
 
     var exitCode = ExitCode.success.value;

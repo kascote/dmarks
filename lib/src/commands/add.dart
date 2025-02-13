@@ -42,10 +42,10 @@ class AddCommand extends Command<int> {
   Future<int> run() async {
     final options = argResults!;
 
-    if (!options.wasParsed('url')) usageException('must specify an URL');
+    if (!options.wasParsed('url')) usageException('Must specify a URL');
 
     final url = Uri.tryParse(options['url'] as String);
-    if (url == null) usageException('invalid URL');
+    if (url == null) usageException('Invalid URL');
 
     var exitCode = ExitCode.success.value;
     final database = AppDatabase();

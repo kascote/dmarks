@@ -33,13 +33,13 @@ class UpdateCommand extends Command<int> {
     Uri? uri;
 
     final bmId = options.getInt('id');
-    if (bmId == null) usageException('must specify an ID');
+    if (bmId == null) usageException('Must specify an ID');
 
     final url = options.getString('url');
     if (url != null) {
       uri = Uri.tryParse(url);
       if (uri == null) {
-        usageException('invalid URL, please verify is correct or enclose in quotes');
+        usageException('Invalid URL, please verify it is correct or enclose in quotes');
       }
     }
 

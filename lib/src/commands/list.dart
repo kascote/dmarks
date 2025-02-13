@@ -18,7 +18,7 @@ class ListCommand extends Command<int> {
       ..addFlag('deleted', abbr: 'd', help: 'List only deleted bookmarks', negatable: false)
       ..addFlag('details', abbr: 's', help: 'Include more details about the bookmarks', negatable: false)
       ..addOption('tags', abbr: 't', help: 'List bookmarks by tags (separated by semicolons)')
-      ..addOption('bookmarkId', abbr: 'i', help: 'List bookmarks by bookmarkId');
+      ..addOption('bookmarkId', abbr: 'i', help: 'List bookmarks by bookmark ID');
   }
 
   @override

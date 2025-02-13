@@ -109,8 +109,8 @@ class AddTagCommand extends Command<int> {
   /// Creates a new AddTagCommand
   AddTagCommand(this._ctx) {
     argParser
-      ..addOption('bookmarkId', abbr: 'b', help: 'Bookmark ID')
-      ..addOption('tags', abbr: 't', help: 'Tags to add, comma separated');
+      ..addOption('bookmarkId', abbr: 'b', help: 'Bookmark ID', mandatory: true)
+      ..addOption('tags', abbr: 't', help: 'Tags to add, comma separated', mandatory: true);
   }
 
   @override
@@ -153,7 +153,7 @@ class RemoveTagCommand extends Command<int> {
   RemoveTagCommand(this._ctx) {
     argParser
       ..addOption('bookmarkId', abbr: 'b', help: 'Bookmark ID')
-      ..addOption('tags', abbr: 't', help: 'Tags to remove, comma separated');
+      ..addOption('tags', abbr: 't', help: 'Tags to remove, comma separated', mandatory: true);
   }
 
   @override
