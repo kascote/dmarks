@@ -1,6 +1,5 @@
+import 'package:dmarks/src/shared/clean.dart';
 import 'package:test/test.dart';
-
-import '../lib/src/shared/clean.dart';
 
 void main() {
   group('cleanUrl - Basic Functionality', () {

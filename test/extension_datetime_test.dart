@@ -1,6 +1,5 @@
+import 'package:dmarks/src/extensions/datetime.dart';
 import 'package:test/test.dart';
-
-import '../lib/src/extensions/datetime.dart';
 
 void main() {
   group('DateTimeExtension', () {

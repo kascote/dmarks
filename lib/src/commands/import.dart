@@ -64,7 +64,6 @@ class ImportCommand extends Command<int> {
         case 'pinboard':
           await _pinboardImport(database, content, tag);
         case 'html':
-          print('html');
           await _htmlImport(database, content, tag);
         default:
           stderr.writeln('Unsupported format: ${options['format']}');
@@ -138,7 +137,6 @@ class ImportCommand extends Command<int> {
     for (final bookmark in parser.parseHtml(htmlString)) {
       final sanitizedUrl = cleanUrl(uri: Uri.parse(bookmark.uri));
       final exists = await database.bookmarkExists(url: sanitizedUrl.toString());
-      print(exists);
       if (exists == null) {
         final tags = <String>[];
         if (bookmark.folder.isNotEmpty) {
@@ -147,7 +145,6 @@ class ImportCommand extends Command<int> {
         if (tag != null) {
           tags.add(tag);
         }
-        print('add');
         await database.addBookmark(
           url: sanitizedUrl.toString(),
           title: bookmark.title,
