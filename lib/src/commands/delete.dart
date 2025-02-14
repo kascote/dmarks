@@ -2,17 +2,14 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
-import '../app.dart';
 import '../database.dart';
 import '../extensions/arg_results.dart';
 import '../shared/exit_code.dart';
 
 /// Delete bookmarks by IDs
 class DeleteCommand extends Command<int> {
-  final Context _ctx;
-
   /// Creates a new DeleteBookmarkCommand
-  DeleteCommand(this._ctx) {
+  DeleteCommand() {
     argParser
       ..addOption('ids', abbr: 'i', help: 'Comma-separated list of bookmark IDs', mandatory: true)
       ..addFlag('force', abbr: 'f', help: 'Force delete bookmarks that are already soft deleted', negatable: false)

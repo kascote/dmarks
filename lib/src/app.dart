@@ -44,12 +44,12 @@ class App {
 
     _runner = CommandRunner<int>(_appName, _appDescription)
       ..addCommand(AddCommand(_ctx))
-      ..addCommand(ImportCommand(_ctx))
-      ..addCommand(ListCommand(_ctx))
+      ..addCommand(ImportCommand())
+      ..addCommand(ListCommand())
       ..addCommand(ValidateCommand(_ctx))
-      ..addCommand(TagsCommand(_ctx))
-      ..addCommand(DeleteCommand(_ctx))
-      ..addCommand(UpdateCommand(_ctx));
+      ..addCommand(TagsCommand())
+      ..addCommand(DeleteCommand())
+      ..addCommand(UpdateCommand());
   }
 
   /// Run the application

@@ -2,17 +2,14 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
-import '../app.dart';
 import '../database.dart';
 import '../extensions/arg_results.dart';
 import '../shared/exit_code.dart';
 
 /// List Bookmarks
 class ListCommand extends Command<int> {
-  final Context _ctx;
-
   /// Creates a new ListCommand
-  ListCommand(this._ctx) {
+  ListCommand() {
     argParser
       ..addFlag('invalid', abbr: 'v', help: 'List only invalid bookmarks', negatable: false)
       ..addFlag('deleted', abbr: 'd', help: 'List only deleted bookmarks', negatable: false)

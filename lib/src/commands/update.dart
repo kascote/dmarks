@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 import 'package:drift/drift.dart';
 
-import '../app.dart';
 import '../database.dart';
 import '../extensions/arg_results.dart';
 import '../shared/clean.dart';
@@ -11,10 +10,8 @@ import '../shared/exit_code.dart';
 
 /// Update an existing bookmark URL
 class UpdateCommand extends Command<int> {
-  final Context _ctx;
-
   /// Creates a new UpdateCommand
-  UpdateCommand(this._ctx) {
+  UpdateCommand() {
     argParser
       ..addOption('id', abbr: 'i', help: 'ID of the bookmark to update', mandatory: true)
       ..addOption('url', abbr: 'u', help: 'New URL for the bookmark')

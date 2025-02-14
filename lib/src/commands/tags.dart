@@ -2,20 +2,17 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
-import '../app.dart';
 import '../database.dart';
 import '../extensions/arg_results.dart';
 import '../shared/exit_code.dart';
 
 /// Tags handling
 class TagsCommand extends Command<int> {
-  final Context _ctx;
-
   /// Creates a new TagsCommand
-  TagsCommand(this._ctx) {
-    addSubcommand(ListTagsCommand(_ctx));
-    addSubcommand(AddTagCommand(_ctx));
-    addSubcommand(RemoveTagCommand(_ctx));
+  TagsCommand() {
+    addSubcommand(ListTagsCommand());
+    addSubcommand(AddTagCommand());
+    addSubcommand(RemoveTagCommand());
   }
 
   @override
@@ -33,10 +30,8 @@ class TagsCommand extends Command<int> {
 
 /// List all tags
 class ListTagsCommand extends Command<int> {
-  final Context _ctx;
-
   /// Creates a new ListTagsCommand
-  ListTagsCommand(this._ctx) {
+  ListTagsCommand() {
     argParser
       ..addOption('filter', abbr: 'f', help: 'Filter tags, comma separated')
       ..addOption('count', abbr: 'c', help: 'Filter tags by bookmark count (e.g., >5, <10, =3)')
@@ -104,10 +99,8 @@ class ListTagsCommand extends Command<int> {
 
 /// Add tags to a bookmark
 class AddTagCommand extends Command<int> {
-  final Context _ctx;
-
   /// Creates a new AddTagCommand
-  AddTagCommand(this._ctx) {
+  AddTagCommand() {
     argParser
       ..addOption('bookmarkId', abbr: 'b', help: 'Bookmark ID', mandatory: true)
       ..addOption('tags', abbr: 't', help: 'Tags to add, comma separated', mandatory: true);
@@ -147,10 +140,8 @@ class AddTagCommand extends Command<int> {
 
 /// Remove tags from a bookmark
 class RemoveTagCommand extends Command<int> {
-  final Context _ctx;
-
   /// Creates a new RemoveTagCommand
-  RemoveTagCommand(this._ctx) {
+  RemoveTagCommand() {
     argParser
       ..addOption('bookmarkId', abbr: 'b', help: 'Bookmark ID')
       ..addOption('tags', abbr: 't', help: 'Tags to remove, comma separated', mandatory: true);

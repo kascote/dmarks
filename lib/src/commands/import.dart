@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 
-import '../app.dart';
 import '../database.dart';
 import '../importers/firefox.dart';
 import '../importers/html.dart';
@@ -14,10 +13,8 @@ const _supportedFormats = ['firefox', 'pinboard', 'html'];
 
 /// Import bookmarks from a file
 class ImportCommand extends Command<int> {
-  final Context _ctx;
-
   /// Creates a new ImportCommand
-  ImportCommand(this._ctx) {
+  ImportCommand() {
     argParser
       ..addOption('path', abbr: 'p', help: 'File path to import bookmarks from', mandatory: true)
       ..addOption('format', abbr: 'f', help: 'Format to use (values: firefox | pinboard | html)', mandatory: true)
