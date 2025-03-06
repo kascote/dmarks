@@ -18,10 +18,8 @@ class WebpageMetadataException implements Exception {
   ///
   /// [statusCode] must be a valid HTTP status code (400-599).
   /// [message] provides additional context about the error.
-  const WebpageMetadataException({
-    required this.statusCode,
-    required this.message,
-  }) : assert(statusCode >= 400 && statusCode < 600, 'Invalid HTTP status code: $statusCode');
+  const WebpageMetadataException({required this.statusCode, required this.message})
+    : assert(statusCode >= 400 && statusCode < 600, 'Invalid HTTP status code: $statusCode');
 
   @override
   String toString() => 'WebpageMetadataException: $message (Status Code: $statusCode)';
@@ -53,19 +51,13 @@ Future<WebpageMetadata> fetchWebpage({
 }) async {
   final client = http.Client();
   try {
-    final response = await client.get(
-      uri,
-      headers: {
-        'User-Agent': userAgent,
-        ...headers,
-      },
-    ).timeout(
-      Duration(seconds: timeoutSeconds),
-      onTimeout: () => throw WebpageMetadataException(
-        statusCode: 408,
-        message: 'Request timeout while fetching $uri',
-      ),
-    );
+    final response = await client
+        .get(uri, headers: {'User-Agent': userAgent, ...headers})
+        .timeout(
+          Duration(seconds: timeoutSeconds),
+          onTimeout:
+              () => throw WebpageMetadataException(statusCode: 408, message: 'Request timeout while fetching $uri'),
+        );
 
     Uri? finalUri;
     if (response case http.BaseResponseWithUrl(:final url)) {
@@ -74,10 +66,7 @@ Future<WebpageMetadata> fetchWebpage({
 
     // Handle HTTP errors
     if (response.statusCode >= 400) {
-      throw WebpageMetadataException(
-        statusCode: response.statusCode,
-        message: 'Failed to fetch $uri',
-      );
+      throw WebpageMetadataException(statusCode: response.statusCode, message: 'Failed to fetch $uri');
     }
 
     // Parse HTML content
@@ -92,10 +81,7 @@ Future<WebpageMetadata> fetchWebpage({
       keywords: _extractMetaContent(document, 'keywords'),
     );
   } catch (e) {
-    throw WebpageMetadataException(
-      statusCode: 500,
-      message: 'Error fetching $uri: $e',
-    );
+    throw WebpageMetadataException(statusCode: 500, message: 'Error fetching $uri: $e');
   } finally {
     client.close();
   }
