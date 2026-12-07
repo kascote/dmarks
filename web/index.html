@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dmarks</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <img src="/logo.svg" alt="" width="32" height="32">
+    <h1>dmarks</h1>
+    <span id="status" class="status"></span>
+  </header>
+  <main>
+    <form id="add-form" autocomplete="off">
+      <input id="title" name="title" placeholder="Title" required>
+      <input id="url" name="url" type="url" placeholder="https://…" required>
+      <button type="submit">Add</button>
+    </form>
+    <ul id="marks"></ul>
+    <p id="empty" class="empty" hidden>No bookmarks yet.</p>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

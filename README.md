@@ -1,24 +1,6 @@
-# DMarks
+# dmarks
 
-DMarks is a command line application to manage bookmarks for personal use.
-
-## Some highlights
-
-- import html/json format, pinboard
-- can import multiple times from same source and will not duplicate
-- url validator and remove tracking parameters
-- tags support
-
-## Getting Started
-
-To run the application, use the following command:
-
-```sh
-dart run bin/dmarks.dart
-```
-
-For running tests:
-
-```sh
-dart test
-```
+Work in progress: a rewrite of dmarks, a personal bookmarks manager (CLI plus
+an embedded web UI served on localhost). This README will be written when v1
+is finished; until then, [PLAN.md](PLAN.md) describes the goals, the phases
+and the decisions.
