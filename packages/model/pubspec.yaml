@@ -1,0 +1,12 @@
+name: model
+description: dmarks domain types and JSON, shared by the server, the CLI and the web UI. Pure Dart.
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+resolution: workspace
+
+dev_dependencies:
+  test: ^1.33.0
+  very_good_analysis: ^11.1.0

@@ -9,9 +9,7 @@ Handler staticHandler(AssetSource source) {
     if (request.method != 'GET' && request.method != 'HEAD') {
       return Response(405, headers: {'allow': 'GET, HEAD'});
     }
-    final path = request.url.path.isEmpty
-        ? '/index.html'
-        : '/${request.url.path}';
+    final path = request.url.path.isEmpty ? '/index.html' : '/${request.url.path}';
     final asset = source.lookup(path);
     if (asset == null) return Response.notFound('Not found');
 
@@ -20,9 +18,6 @@ Handler staticHandler(AssetSource source) {
     if (request.headers['if-none-match'] == etag) {
       return Response.notModified(headers: headers);
     }
-    return Response.ok(
-      asset.bytes,
-      headers: {...headers, 'content-type': asset.contentType},
-    );
+    return Response.ok(asset.bytes, headers: {...headers, 'content-type': asset.contentType});
   };
 }

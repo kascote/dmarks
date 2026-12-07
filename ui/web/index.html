@@ -6,6 +6,7 @@
   <title>dmarks</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
+  <script defer src="/main.dart.js"></script>
 </head>
 <body>
   <header>
@@ -14,14 +15,7 @@
     <span id="status" class="status"></span>
   </header>
   <main>
-    <form id="add-form" autocomplete="off">
-      <input id="title" name="title" placeholder="Title" required>
-      <input id="url" name="url" type="url" placeholder="https://…" required>
-      <button type="submit">Add</button>
-    </form>
-    <ul id="marks"></ul>
-    <p id="empty" class="empty" hidden>No bookmarks yet.</p>
+    <p class="empty">Nothing here yet.</p>
   </main>
-  <script src="/app.js" type="module"></script>
 </body>
 </html>

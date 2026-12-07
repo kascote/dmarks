@@ -1,3 +1,6 @@
 .dart_tool/
 build/
 *.db
+
+# Build output, produced by tool/check.sh.
+lib/src/server/assets.g.dart

@@ -1,0 +1,12 @@
+name: observe
+description: Minimal reactive state (signals, computed, effects).
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+resolution: workspace
+
+dev_dependencies:
+  test: ^1.33.0
+  very_good_analysis: ^11.1.0

@@ -1,25 +1,20 @@
-import 'package:shelf/shelf.dart';
+/// The dmarks CLI and server.
+library;
 
-import 'src/api.dart';
-import 'src/assets.dart';
-import 'src/marks.dart';
-import 'src/static_handler.dart';
+import 'dart:io';
 
-export 'src/assets.dart' show AssetSource, DirectoryAssets, EmbeddedAssets;
-export 'src/marks.dart' show InMemoryMarkStore, MarkStore;
+import 'package:args/command_runner.dart';
 
-const version = '0.1.0';
+import 'src/cli/runner.dart';
 
-/// The whole app: `/api/...` goes to the JSON API, everything else to the
-/// web UI in [assets].
-Handler appHandler({required AssetSource assets, required MarkStore store}) {
-  final api = apiHandler(store, {
-    'version': version,
-    'assets': assets.description,
-  });
-  final site = staticHandler(assets);
-  return (Request request) {
-    final first = request.url.pathSegments.firstOrNull;
-    return first == 'api' ? api(request) : site(request);
-  };
+export 'src/version.dart' show version;
+
+/// Runs the `dmarks` command line with [args] and returns the exit code.
+Future<int> runCli(List<String> args) async {
+  try {
+    return await buildRunner().run(args) ?? 0;
+  } on UsageException catch (e) {
+    stderr.writeln(e);
+    return 64;
+  }
 }

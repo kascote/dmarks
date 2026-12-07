@@ -13,7 +13,7 @@ Update this table as work lands; it is the first thing to read when resuming.
 | Phase | State | Notes |
 | --- | --- | --- |
 | PoC | done | This directory, commit `b95d3c3` (local repo, not on GitHub) |
-| 0 Repo and foundation | not started | Questions decided (D7–D10); next: git flow D7 |
+| 0 Repo and foundation | done (local) | D7 flow run locally, nothing pushed yet; to publish: `git push origin main refs/heads/v0 refs/tags/v0` |
 | 1 Storage core | — | Questions decided (D14–D20) |
 | 2 Import | — | Questions decided (D21–D28) |
 | 3 CLI parity | — | Questions decided (D29–D35) |

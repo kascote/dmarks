@@ -1,0 +1,16 @@
+name: domkit
+description: Small DOM toolkit over package:web, with bindings from observe signals.
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+resolution: workspace
+
+dependencies:
+  observe: any
+  web: ^1.1.2
+
+dev_dependencies:
+  test: ^1.33.0
+  very_good_analysis: ^11.1.0

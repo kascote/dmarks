@@ -7,7 +7,7 @@ import 'hash.dart';
 import 'mime.dart';
 
 class Asset {
-  const Asset(this.contentType, this.etag, this.bytes);
+  const new(this.contentType, this.etag, this.bytes);
 
   final String contentType;
   final String etag;
@@ -44,7 +44,7 @@ class EmbeddedAssets implements AssetSource {
 /// Reads from disk on every request, so edits under `web/` show on reload
 /// without regenerating. For development only.
 class DirectoryAssets implements AssetSource {
-  DirectoryAssets(String dir) : root = Directory(dir).absolute;
+  new(String dir) : root = Directory(dir).absolute;
 
   final Directory root;
 
