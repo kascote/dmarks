@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import '../paths.dart';
 import 'backup.dart';
 import 'schema.dart' as schema;
 
@@ -46,13 +47,15 @@ final class NotADmarksDatabase extends DatabaseOpenError {
 ///
 /// WAL mode and a busy timeout let the CLI read and write while `serve` holds
 /// the same file open; foreign keys are on for every connection. Before an
-/// existing database is migrated, a copy goes to `backups/` next to it.
+/// existing database is migrated, a copy goes where [paths] says
+/// (default: from the process's environment).
 ///
 /// Throws a [DatabaseOpenError] for a file this version cannot use.
 Database openDatabase(
   String path, {
   List<String> migrations = schema.migrations,
   DateTime Function() clock = DateTime.now,
+  DmarksPaths? paths,
 }) {
   File(path).parent.createSync(recursive: true);
   final db = sqlite3.open(path);
@@ -60,7 +63,7 @@ Database openDatabase(
     configure(db, wal: true);
     final from = _checkVersion(db, path, migrations.length);
     if (from > 0 && from < migrations.length) {
-      backupDatabase(db, migrationBackupPath(path, from, clock()));
+      backupDatabase(db, (paths ?? DmarksPaths.fromEnvironment()).migrationBackupFile(path, from, clock()));
     }
     migrate(db, migrations);
   } on Object {

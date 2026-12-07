@@ -71,6 +71,10 @@ final class Bookmarks {
 
   List<Tag> tags() => _store.tags();
 
+  /// How many bookmarks the to-read, favorites, invalid and trash views
+  /// have, and how many are active.
+  Stats stats() => _store.stats();
+
   /// Records [check] on a bookmark: the failure count and validity per
   /// [LinkCheck.failuresAfter] and [LinkCheck.invalidAfter]. An ok check
   /// also sets the redirect suggestion (the check's, or none) and fills an

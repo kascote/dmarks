@@ -236,6 +236,27 @@ final class Store {
       Tag(row['name'] as String, row['n'] as int),
   ];
 
+  /// How many bookmarks each view has.
+  Stats stats() {
+    final row = _db
+        .select(
+          'SELECT count(*) FILTER (WHERE deleted_at IS NULL) AS active, '
+          'count(*) FILTER (WHERE deleted_at IS NULL AND to_read = 1) AS to_read, '
+          'count(*) FILTER (WHERE deleted_at IS NULL AND favorite = 1) AS favorites, '
+          'count(*) FILTER (WHERE deleted_at IS NULL AND invalid_at IS NOT NULL) AS invalid, '
+          'count(*) FILTER (WHERE deleted_at IS NOT NULL) AS trash '
+          'FROM bookmarks',
+        )
+        .single;
+    return Stats(
+      active: row['active'] as int,
+      toRead: row['to_read'] as int,
+      favorites: row['favorites'] as int,
+      invalid: row['invalid'] as int,
+      trash: row['trash'] as int,
+    );
+  }
+
   /// One page of the bookmarks [query] matches, and how many match in all,
   /// read from one snapshot.
   Page<Bookmark> query(BookmarkQuery query) => _read(() {

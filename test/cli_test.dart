@@ -42,6 +42,28 @@ void main() {
     expect(await runCli(['serve', '--port', 'x', '--db', '/nonexistent/never-opened.db']), 64);
   });
 
+  test('serve says so when the port is taken', () async {
+    final dir = Directory.systemTemp.createTempSync('dmarks_cli_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    // Another process holds the port: within one process Dart reports a
+    // different error.
+    final script = File('${dir.path}/hold.dart')
+      ..writeAsStringSync('''
+import 'dart:io';
+Future<void> main() async {
+  final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+  print(socket.port);
+  await stdin.drain<void>();
+}
+''');
+    final holder = await Process.start(Platform.resolvedExecutable, [script.path]);
+    addTearDown(holder.kill);
+    final port = await holder.stdout.transform(utf8.decoder).transform(const LineSplitter()).first;
+    final result = await run(['serve', '--port', port, '--db', '${dir.path}/dmarks.db']);
+    expect(result.code, 1);
+    expect(result.err, contains('Port $port is already in use'));
+  });
+
   group('import', () {
     late Directory dir;
     late String db;

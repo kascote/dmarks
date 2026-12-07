@@ -1,33 +1,45 @@
 import 'dart:io';
 
 import 'package:dmarks/src/db/database.dart';
-import 'package:dmarks/src/db/paths.dart';
+import 'package:dmarks/src/paths.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('resolveDbPath', () {
+  group('DmarksPaths', () {
+    String db({String? flag, Map<String, String> env = const {}}) =>
+        DmarksPaths.fromEnvironment(env).database(flag: flag);
+
     test('--db wins over the environment', () {
-      expect(resolveDbPath(flag: '/a/flag.db', environment: {'DMARKS_DB': '/a/env.db', 'HOME': '/h'}), '/a/flag.db');
+      expect(db(flag: '/a/flag.db', env: {'DMARKS_DB': '/a/env.db', 'HOME': '/h'}), '/a/flag.db');
     });
 
     test(r'$DMARKS_DB wins over the default', () {
-      expect(resolveDbPath(environment: {'DMARKS_DB': '/a/env.db', 'HOME': '/h'}), '/a/env.db');
+      expect(db(env: {'DMARKS_DB': '/a/env.db', 'HOME': '/h'}), '/a/env.db');
     });
 
     test('defaults to ~/.dmarks/dmarks.db', () {
-      expect(resolveDbPath(environment: {'HOME': '/h'}), '/h/.dmarks/dmarks.db');
+      expect(db(env: {'HOME': '/h'}), '/h/.dmarks/dmarks.db');
     });
 
     test('empty values are ignored', () {
-      expect(resolveDbPath(flag: '', environment: {'DMARKS_DB': '', 'HOME': '/h'}), '/h/.dmarks/dmarks.db');
+      expect(db(flag: '', env: {'DMARKS_DB': '', 'HOME': '/h'}), '/h/.dmarks/dmarks.db');
     });
 
     test('a relative path becomes absolute', () {
-      expect(resolveDbPath(flag: 'rel.db', environment: {}), '${Directory.current.path}/rel.db');
+      expect(db(flag: 'rel.db'), '${Directory.current.path}/rel.db');
     });
 
-    test('without HOME the default is an error', () {
-      expect(() => resolveDbPath(environment: {}), throwsStateError);
+    test('without HOME, only what needs it is an error', () {
+      final paths = DmarksPaths.fromEnvironment(const {});
+      expect(paths.database(flag: '/a/x.db'), '/a/x.db');
+      expect(paths.database, throwsStateError);
+      expect(() => paths.serverLog, throwsStateError);
+    });
+
+    test('the log and the launch agent', () {
+      final paths = DmarksPaths(home: '/h');
+      expect(paths.serverLog, '/h/.dmarks/dmarks.log');
+      expect(paths.launchAgent('local.dmarks'), '/h/Library/LaunchAgents/local.dmarks.plist');
     });
   });
 

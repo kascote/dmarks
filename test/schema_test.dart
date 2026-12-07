@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:dmarks/dmarks.dart';
-import 'package:dmarks/src/db/backup.dart';
 import 'package:dmarks/src/db/database.dart';
 import 'package:dmarks/src/db/schema.dart';
+import 'package:dmarks/src/paths.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
@@ -93,9 +93,11 @@ void main() {
     expect(await runCli(['serve', '--port', '0', '--db', path]), 1);
   });
 
-  test('migrationBackupPath and timestamp', () {
-    expect(migrationBackupPath('/a/b/my.db', 3, now), '/a/b/backups/my-v3-20261207T103005Z.db');
-    expect(migrationBackupPath('/a/b/data', 1, now), '/a/b/backups/data-v1-20261207T103005Z.db');
+  test('migration backup file and timestamp', () {
+    final paths = DmarksPaths(home: '/h');
+    expect(paths.migrationBackupFile('/a/b/my.db', 3, now), '/a/b/backups/my-v3-20261207T103005Z.db');
+    expect(paths.migrationBackupFile('/a/b/data', 1, now), '/a/b/backups/data-v1-20261207T103005Z.db');
+    expect(paths.backupFile('/a/b/my.db', now), '/a/b/backups/my-20261207T103005Z.db');
     expect(timestamp(DateTime.utc(2027, 1, 2, 3, 4, 5)), '20270102T030405Z');
   });
 

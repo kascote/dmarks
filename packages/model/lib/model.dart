@@ -4,8 +4,10 @@
 /// can import it.
 library;
 
+export 'src/api.dart';
 export 'src/bookmark.dart';
 export 'src/errors.dart';
+export 'src/json_body.dart';
 export 'src/page.dart';
 export 'src/query.dart';
 export 'src/tag.dart';

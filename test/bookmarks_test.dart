@@ -281,6 +281,18 @@ void main() {
     });
   });
 
+  test('stats count each view; only trash counts deleted bookmarks', () {
+    expect(marks.stats().toJson(), {'active': 0, 'toRead': 0, 'favorites': 0, 'invalid': 0, 'trash': 0});
+    add('https://a.example/', toRead: true);
+    final b = add('https://b.example/', toRead: true);
+    marks
+      ..update(b.id, const BookmarkPatch(favorite: true))
+      ..delete(b.id);
+    final c = add('https://c.example/');
+    db.execute('UPDATE bookmarks SET invalid_at = 1 WHERE id IN (?, ?)', [b.id.value, c.id.value]);
+    expect(marks.stats().toJson(), {'active': 2, 'toRead': 1, 'favorites': 0, 'invalid': 1, 'trash': 1});
+  });
+
   group('transaction', () {
     test('rolls everything back when the body throws', () {
       expect(

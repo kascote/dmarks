@@ -1,3 +1,5 @@
+import 'json_body.dart';
+
 /// A bookmark's id. Ids are never reused, even after a purge.
 extension type const BookmarkId(int value);
 
@@ -138,6 +140,23 @@ final class NewBookmark {
     this.createdAt,
   });
 
+  /// A request body to add a bookmark: `url` is required; `title`,
+  /// `description`, `tags`, `toRead` and `favorite` are optional. Throws a
+  /// [FormatException] for anything else.
+  factory fromJson(Object? json) {
+    final body = JsonBody(json, _newFields, what: 'a new bookmark');
+    return NewBookmark(
+      url: body.string('url') ?? (throw const FormatException('"url" is required')),
+      title: body.string('title') ?? '',
+      description: body.string('description') ?? '',
+      tags: body.strings('tags') ?? const [],
+      toRead: body.boolean('toRead') ?? false,
+      favorite: body.boolean('favorite') ?? false,
+    );
+  }
+
+  static const _newFields = {'url', 'title', 'description', 'tags', 'toRead', 'favorite'};
+
   final String url;
   final String title;
   final String description;
@@ -147,17 +166,54 @@ final class NewBookmark {
 
   /// When it was first bookmarked, if known (an import's date); else now.
   final DateTime? createdAt;
+
+  /// The request body [NewBookmark.fromJson] reads ([createdAt] is not
+  /// part of it: the server sets it).
+  Map<String, Object?> toJson() => {
+    'url': url,
+    'title': title,
+    'description': description,
+    'tags': tags,
+    'toRead': toRead,
+    'favorite': favorite,
+  };
 }
 
 /// Changes to a bookmark's own fields; `null` leaves a field as it is.
 final class BookmarkPatch {
   const new({this.url, this.title, this.description, this.toRead, this.favorite});
 
+  /// A request body to change a bookmark: any of `url`, `title`,
+  /// `description`, `toRead` and `favorite`; an absent field is left as it
+  /// is. Throws a [FormatException] for anything else, `null` values
+  /// included.
+  factory fromJson(Object? json) {
+    final body = JsonBody(json, _fields, what: 'a bookmark change');
+    return BookmarkPatch(
+      url: body.string('url'),
+      title: body.string('title'),
+      description: body.string('description'),
+      toRead: body.boolean('toRead'),
+      favorite: body.boolean('favorite'),
+    );
+  }
+
+  static const _fields = {'url', 'title', 'description', 'toRead', 'favorite'};
+
   final String? url;
   final String? title;
   final String? description;
   final bool? toRead;
   final bool? favorite;
+
+  /// The fields that change, as [BookmarkPatch.fromJson] reads them.
+  Map<String, Object?> toJson() => {
+    'url': ?url,
+    'title': ?title,
+    'description': ?description,
+    'toRead': ?toRead,
+    'favorite': ?favorite,
+  };
 }
 
 String _iso(DateTime date) => date.toUtc().toIso8601String();

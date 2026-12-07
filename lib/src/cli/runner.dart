@@ -5,6 +5,7 @@ import 'backup_command.dart';
 import 'import_command.dart';
 import 'list_command.dart';
 import 'serve_command.dart';
+import 'service_command.dart';
 import 'tags_command.dart';
 import 'trash_commands.dart';
 import 'update_command.dart';
@@ -26,4 +27,5 @@ CommandRunner<int> buildRunner() =>
       ..addCommand(ImportCommand())
       ..addCommand(BackupCommand())
       ..addCommand(ServeCommand())
+      ..addCommand(ServiceCommand())
       ..addCommand(VersionCommand());

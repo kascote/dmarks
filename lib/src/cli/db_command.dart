@@ -7,8 +7,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../core/bookmarks.dart';
 import '../db/database.dart';
-import '../db/paths.dart';
 import '../db/store.dart';
+import '../paths.dart';
 
 /// A command that works on the database: adds `--db` and opens it.
 abstract class DbCommand extends Command<int> {
@@ -16,14 +16,17 @@ abstract class DbCommand extends Command<int> {
     argParser.addOption(
       'db',
       valueHelp: 'file',
-      help: 'Database file. Default: \$$dbEnvVar, else ~/.dmarks/dmarks.db.',
+      help: 'Database file. Default: \$${DmarksPaths.databaseEnvVar}, else ${DmarksPaths.defaultDatabaseHelp}.',
     );
   }
 
   ArgResults get args => argResults!;
 
+  /// Where dmarks's files are, from the environment.
+  DmarksPaths get paths => DmarksPaths.fromEnvironment();
+
   /// The resolved database path: `--db` > `$DMARKS_DB` > default.
-  String get dbPath => resolveDbPath(flag: args.option('db'));
+  String get dbPath => paths.database(flag: args.option('db'));
 
   /// Opens the database at [dbPath]; the caller closes it.
   Database openDb() => openDatabase(dbPath);

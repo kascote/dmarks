@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../db/backup.dart';
+import '../paths.dart';
 import 'db_command.dart';
 
 class BackupCommand extends DbCommand {
@@ -10,8 +11,8 @@ class BackupCommand extends DbCommand {
   @override
   String get description =>
       'Copy the database to a file, consistently, even while `dmarks serve` uses it.\n\n'
-      'Default file: backups/<name>-<UTC time>.db next to the database (~/.dmarks/backups/ by default). An '
-      'existing file is never overwritten.';
+      'Default file: <name>-<UTC time>.db in ${DmarksPaths.backupsHelp}. An existing file is never '
+      'overwritten.';
 
   @override
   String get invocation => 'dmarks backup [<file>] [options]';
@@ -20,7 +21,7 @@ class BackupCommand extends DbCommand {
   int run() {
     if (args.rest.length > 1) usageException('Give at most one file.');
     final source = dbPath;
-    final target = File(args.rest.firstOrNull ?? backupPath(source, DateTime.now())).absolute.path;
+    final target = File(args.rest.firstOrNull ?? paths.backupFile(source, DateTime.now())).absolute.path;
     if (FileSystemEntity.typeSync(target) != FileSystemEntityType.notFound) {
       stderr.writeln('$target exists: give another file.');
       return 1;
