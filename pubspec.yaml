@@ -14,6 +14,7 @@ workspace:
 
 dependencies:
   args: ^2.7.0
+  html: ^0.15.7
   model: any
   shelf: ^1.4.3
   sqlite3: ^3.9.3

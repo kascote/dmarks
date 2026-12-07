@@ -1,0 +1,28 @@
+{"guid":"root________","title":"","index":0,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":1,"typeCode":2,"type":"text/x-moz-place-container","root":"placesRoot","children":[
+  {"guid":"menu________","title":"menu","index":0,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":2,"typeCode":2,"type":"text/x-moz-place-container","root":"bookmarksMenuFolder","children":[
+    {"guid":"aaaaaaaaaaa1","title":"Dart programming language","index":0,"dateAdded":1600000000123456,"lastModified":1600000000123456,"id":10,"typeCode":1,"tags":"Lang, google","iconUri":"https://dart.dev/favicon.ico","type":"text/x-moz-place","uri":"https://dart.dev/","keyword":"dart"},
+    {"guid":"aaaaaaaaaaa2","title":"Dev","index":1,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":11,"typeCode":2,"type":"text/x-moz-place-container","children":[
+      {"guid":"aaaaaaaaaaa3","title":"CI/CD","index":0,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":12,"typeCode":2,"type":"text/x-moz-place-container","children":[
+        {"guid":"aaaaaaaaaaa4","title":"GitHub Actions","index":0,"dateAdded":1500000000000000,"lastModified":1500000000000000,"id":13,"typeCode":1,"type":"text/x-moz-place","uri":"https://github.com/features/actions?utm_source=newsletter"}
+      ]}
+    ]},
+    {"guid":"aaaaaaaaaaa5","title":"","index":2,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":14,"typeCode":3,"type":"text/x-moz-place-separator"},
+    {"guid":"aaaaaaaaaaa6","title":"Most Visited","index":3,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":15,"typeCode":1,"type":"text/x-moz-place","uri":"place:sort=8&maxResults=10"}
+  ]},
+  {"guid":"toolbar_____","title":"toolbar","index":1,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":3,"typeCode":2,"type":"text/x-moz-place-container","root":"toolbarFolder","children":[
+    {"guid":"bbbbbbbbbbb1","title":"Example","index":0,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":20,"typeCode":1,"type":"text/x-moz-place","uri":"https://example.com"},
+    {"guid":"bbbbbbbbbbb2","title":"Reading, later","index":1,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":21,"typeCode":2,"type":"text/x-moz-place-container","children":[
+      {"guid":"bbbbbbbbbbb3","title":"B","index":0,"lastModified":1600000000000000,"id":22,"typeCode":1,"type":"text/x-moz-place","uri":"https://b.example/"}
+    ]}
+  ]},
+  {"guid":"tags________","title":"tags","index":2,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":4,"typeCode":2,"type":"text/x-moz-place-container","root":"tagsFolder","children":[
+    {"guid":"ccccccccccc1","title":"lang","index":0,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":30,"typeCode":2,"type":"text/x-moz-place-container","children":[
+      {"guid":"ccccccccccc2","title":"","index":0,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":31,"typeCode":1,"type":"text/x-moz-place","uri":"https://dart.dev/"}
+    ]}
+  ]},
+  {"guid":"unfiled_____","title":"unfiled","index":3,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":5,"typeCode":2,"type":"text/x-moz-place-container","root":"unfiledBookmarksFolder","children":[
+    {"guid":"ddddddddddd1","title":"Save to dmarks","index":0,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":40,"typeCode":1,"type":"text/x-moz-place","uri":"javascript:void(0)"},
+    {"guid":"ddddddddddd2","title":"Broken","index":1,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":41,"typeCode":1,"type":"text/x-moz-place","uri":"http://"}
+  ]},
+  {"guid":"mobile______","title":"mobile","index":4,"dateAdded":1600000000000000,"lastModified":1600000000000000,"id":6,"typeCode":2,"type":"text/x-moz-place-container","root":"mobileFolder"}
+]}

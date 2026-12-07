@@ -1,0 +1,64 @@
+{
+   "checksum": "00000000000000000000000000000000",
+   "roots": {
+      "bookmark_bar": {
+         "children": [ {
+            "date_added": "13244400000000000",
+            "date_last_used": "0",
+            "guid": "00000000-0000-4000-a000-000000000001",
+            "id": "5",
+            "name": "Dart",
+            "type": "url",
+            "url": "https://dart.dev/"
+         }, {
+            "children": [ {
+               "date_added": "0",
+               "guid": "00000000-0000-4000-a000-000000000003",
+               "id": "7",
+               "name": "pub.dev",
+               "type": "url",
+               "url": "https://pub.dev/"
+            } ],
+            "date_added": "13244400000000000",
+            "date_modified": "13244400000000000",
+            "guid": "00000000-0000-4000-a000-000000000002",
+            "id": "6",
+            "name": "Dev",
+            "type": "folder"
+         } ],
+         "date_added": "13244400000000000",
+         "date_modified": "13244400000000000",
+         "guid": "0bc5d13f-2cba-5d74-951f-3f233fe6c908",
+         "id": "1",
+         "name": "Bookmarks bar",
+         "type": "folder"
+      },
+      "other": {
+         "children": [ {
+            "date_added": "13244400000000000",
+            "guid": "00000000-0000-4000-a000-000000000004",
+            "id": "8",
+            "name": "Example A",
+            "type": "url",
+            "url": "https://example.com/a"
+         } ],
+         "date_added": "13244400000000000",
+         "date_modified": "0",
+         "guid": "82b081ec-3dd3-529c-8475-ab6c344590dd",
+         "id": "2",
+         "name": "Other bookmarks",
+         "type": "folder"
+      },
+      "synced": {
+         "children": [  ],
+         "date_added": "13244400000000000",
+         "date_modified": "0",
+         "guid": "4cf2e351-0e85-532b-bb37-df045d8f8d0f",
+         "id": "3",
+         "name": "Mobile bookmarks",
+         "type": "folder"
+      }
+   },
+   "sync_metadata": "AAAA",
+   "version": 1
+}

@@ -95,6 +95,21 @@ final class Store {
     return get(id);
   });
 
+  /// What an import adds to an existing bookmark: sets [title],
+  /// [description] and [createdAt] when given, adds [tags], and moves
+  /// `updated_at`, in one write. The caller has checked that something
+  /// changes. Throws [BookmarkNotFound].
+  void merge(BookmarkId id, {String? title, String? description, DateTime? createdAt, List<String> tags = const []}) =>
+      transaction(() {
+        _db.execute(
+          'UPDATE bookmarks SET title = coalesce(?, title), description = coalesce(?, description), '
+          'created_at = coalesce(?, created_at), updated_at = ? WHERE id = ?',
+          [title, description, createdAt?.millisecondsSinceEpoch, _now(), id.value],
+        );
+        if (_db.updatedRows == 0) throw BookmarkNotFound(id);
+        _attach(id, tags);
+      });
+
   /// Moves a bookmark to the trash ([deleted]) or back. Doing it twice
   /// changes nothing. Throws [BookmarkNotFound].
   Bookmark setDeleted(BookmarkId id, {required bool deleted}) => transaction(() {
