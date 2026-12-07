@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:args/command_runner.dart';
 
 import 'src/cli/runner.dart';
+import 'src/db/database.dart';
 
 export 'src/version.dart' show version;
 
@@ -16,5 +17,8 @@ Future<int> runCli(List<String> args) async {
   } on UsageException catch (e) {
     stderr.writeln(e);
     return 64;
+  } on DatabaseOpenError catch (e) {
+    stderr.writeln(e.message);
+    return 1;
   }
 }

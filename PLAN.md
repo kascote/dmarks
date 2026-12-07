@@ -14,7 +14,7 @@ Update this table as work lands; it is the first thing to read when resuming.
 | --- | --- | --- |
 | PoC | done | This directory, commit `b95d3c3` (local repo, not on GitHub) |
 | 0 Repo and foundation | done (local) | D7 flow run locally, nothing pushed yet; to publish: `git push origin main refs/heads/v0 refs/tags/v0` |
-| 1 Storage core | — | Questions decided (D14–D20) |
+| 1 Storage core | done (local) | Adds a thin `Bookmarks` service over `Store`; nothing pushed yet |
 | 2 Import | — | Questions decided (D21–D28) |
 | 3 CLI parity | — | Questions decided (D29–D35) |
 | 4 Server and API | — | Questions decided (D36–D42) |
