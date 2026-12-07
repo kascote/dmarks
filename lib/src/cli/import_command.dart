@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import 'package:model/model.dart';
-
 import '../core/bookmarks.dart';
 import '../db/store.dart';
 import '../import/import_file.dart';
@@ -46,10 +44,9 @@ class ImportCommand extends DbCommand {
 
   @override
   int run() {
-    final args = argResults!;
     if (args.rest.length != 1) usageException('Give one file to import.');
     final path = args.rest.single;
-    final tags = _tags(args.multiOption('tag'));
+    final tags = tagArgs(args.multiOption('tag'));
 
     final String text;
     try {
@@ -76,14 +73,6 @@ class ImportCommand extends DbCommand {
     }
     _report(path, used, summary);
     return 0;
-  }
-
-  List<String> _tags(List<String> raw) {
-    try {
-      return normalizeTags(raw);
-    } on InvalidTag catch (e) {
-      usageException(e.message);
-    }
   }
 }
 

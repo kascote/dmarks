@@ -3,6 +3,7 @@ import 'package:model/model.dart';
 import '../db/store.dart';
 import '../import/entry.dart';
 import '../import/summary.dart';
+import 'check.dart';
 
 /// What the CLI and the HTTP API call: every URL goes through
 /// `canonicalUrl` and every tag through `normalizeTag` here, and every
@@ -69,6 +70,80 @@ final class Bookmarks {
   void deleteTag(String name) => _store.deleteTag(normalizeTag(name));
 
   List<Tag> tags() => _store.tags();
+
+  /// Records [check] on a bookmark: the failure count and validity per
+  /// [LinkCheck.failuresAfter] and [LinkCheck.invalidAfter]. An ok check
+  /// also sets the redirect suggestion (the check's, or none) and fills an
+  /// empty title or description from the page (never overwrites them).
+  ///
+  /// The check's [LinkCheck.upgrade] is not applied here (see [moveUrl]).
+  /// Throws [BookmarkNotFound].
+  Bookmark recordCheck(BookmarkId id, LinkCheck check) => transaction(() {
+    final old = _store.get(id);
+    final ok = check.outcome == CheckOutcome.ok;
+    _store.recordCheck(
+      id,
+      failures: check.failuresAfter(old.checkFailures),
+      status: check.status,
+      error: check.error,
+      invalid: check.invalidAfter(old.checkFailures),
+      redirect: ok ? check.redirect : old.redirectUrl,
+    );
+    final title = _fill(old.title, check.title);
+    final description = _fill(old.description, check.description);
+    if (title != null || description != null) _store.merge(id, title: title, description: description);
+    return _store.get(id);
+  });
+
+  /// Moves a bookmark to [url], where its URL redirects. When another
+  /// bookmark already has [url], that one survives: it gains the moved one's
+  /// tags and the earlier creation date, and the moved one goes to the trash
+  /// (so imports that still have the old URL leave it alone). Returns the
+  /// bookmark that has [url] now.
+  ///
+  /// Throws [BookmarkNotFound], the URL errors of [add], or
+  /// [BookmarkExists] (deleted) when the bookmark that has [url] is in the
+  /// trash: that URL was refused.
+  Bookmark moveUrl(BookmarkId id, String url) => transaction(() {
+    final target = canonicalUrl(url);
+    final source = _store.get(id);
+    if (source.url == target) return source;
+    final other = _store.findByUrl(target);
+    if (other == null) return _store.update(id, BookmarkPatch(url: target));
+    if (other.isDeleted) throw BookmarkExists(other.id, target, deleted: true);
+    _mergeInto(other, source);
+    _store.setDeleted(id, deleted: true);
+    return _store.get(other.id);
+  });
+
+  /// Gives [target] the tags of [source] it lacks, and its creation date
+  /// when earlier.
+  void _mergeInto(Bookmark target, Bookmark source) {
+    final tags = [
+      for (final t in source.tags)
+        if (!target.tags.contains(t)) t,
+    ];
+    final earlier = source.createdAt.isBefore(target.createdAt) ? source.createdAt : null;
+    if (tags.isNotEmpty || earlier != null) _store.merge(target.id, createdAt: earlier, tags: tags);
+  }
+
+  /// [incoming] when [current] is empty and it is not, else `null`.
+  static String? _fill(String current, String incoming) => current.isEmpty && incoming.isNotEmpty ? incoming : null;
+
+  /// Active bookmarks to check, never checked first, then the longest
+  /// unchecked: those with any of [tags] when given, only invalid ones when
+  /// [invalidOnly], only those not checked since [checkedBefore] when given,
+  /// at most [limit]. Throws [InvalidTag].
+  List<Bookmark> toCheck({
+    Iterable<String> tags = const [],
+    bool invalidOnly = false,
+    DateTime? checkedBefore,
+    int? limit,
+  }) => _store.toCheck(
+    BookmarkQuery(tags: normalizeTags(tags), invalid: invalidOnly ? true : null),
+    checkedBefore: checkedBefore,
+    limit: limit,
+  );
 
   /// Imports [entries] in one transaction, each with [tags] added. An
   /// import only adds, never overrides:

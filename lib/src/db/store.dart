@@ -186,6 +186,44 @@ final class Store {
     if (_db.updatedRows == 0) throw TagNotFound(name);
   });
 
+  /// Writes a link check's result: when it ran (now), its [status] or [error], the count of [failures] in a row and the
+  /// [redirect] suggestion. [invalid] `true` marks the bookmark invalid
+  /// (keeping an earlier date), `false` clears it, `null` leaves it.
+  /// `updated_at` does not move: a check is not an edit. Throws
+  /// [BookmarkNotFound].
+  void recordCheck(
+    BookmarkId id, {
+    required int failures,
+    int? status,
+    String? error,
+    bool? invalid,
+    String? redirect,
+  }) {
+    final now = _now();
+    final mark = invalid == null ? null : _bool(invalid);
+    _db.execute(
+      'UPDATE bookmarks SET checked_at = ?, check_status = ?, check_error = ?, check_failures = ?, '
+      'invalid_at = CASE ? WHEN 1 THEN coalesce(invalid_at, ?) WHEN 0 THEN NULL ELSE invalid_at END, '
+      'redirect_url = ? WHERE id = ?',
+      [now, status, error, failures, mark, now, redirect, id.value],
+    );
+    if (_db.updatedRows == 0) throw BookmarkNotFound(id);
+  }
+
+  /// The bookmarks [filter] matches (its sort, limit and offset aside) that
+  /// were never checked or last checked before [checkedBefore]: never
+  /// checked first, then the longest unchecked; at most [limit].
+  List<Bookmark> toCheck(BookmarkQuery filter, {DateTime? checkedBefore, int? limit}) {
+    final sql = QuerySql(filter);
+    final args = [...sql.args];
+    var where = sql.where;
+    if (checkedBefore != null) {
+      where = '${where.isEmpty ? 'WHERE' : '$where AND'} (b.checked_at IS NULL OR b.checked_at < ?)';
+      args.add(checkedBefore.millisecondsSinceEpoch);
+    }
+    return _select('$where ORDER BY b.checked_at IS NOT NULL, b.checked_at, b.id LIMIT ?', [...args, limit ?? -1]);
+  }
+
   /// Every tag, by name, with its count of active bookmarks. A tag only
   /// deleted bookmarks carry is listed with count 0.
   List<Tag> tags() => [

@@ -4,6 +4,7 @@ library;
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:model/model.dart';
 
 import 'src/cli/runner.dart';
 import 'src/db/database.dart';
@@ -19,6 +20,9 @@ Future<int> runCli(List<String> args) async {
     return 64;
   } on DatabaseOpenError catch (e) {
     stderr.writeln(e.message);
+    return 1;
+  } on DmarksException catch (e) {
+    stderr.writeln('${e.message}.');
     return 1;
   }
 }
