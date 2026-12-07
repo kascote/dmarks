@@ -1,10 +1,11 @@
 import 'package:model/model.dart';
 
 /// The `WHERE` and `ORDER BY` of a bookmark query, over `bookmarks b`, with
-/// its arguments. The URL must already be canonical and tag names
+/// their arguments. The URL must already be canonical and tag names
 /// normalized.
 final class QuerySql {
-  new(BookmarkQuery query) : orderBy = _orderBy[query.sort]! {
+  new(BookmarkQuery query) {
+    _order(query.sort, query.words);
     _state(query.state);
     if (query.url case final url?) {
       _conditions.add('b.url = ?');
@@ -17,8 +18,14 @@ final class QuerySql {
     _tags(query.tags.toSet().toList(), query.tagMatch);
   }
 
-  final String orderBy;
+  /// The `ORDER BY` terms, without the keywords; [orderArgs] fill its `?`s.
+  late final String orderBy;
+
+  /// The arguments of [where].
   final List<Object?> args = [];
+
+  /// The arguments of [orderBy], which come after [args] in a statement.
+  final List<Object?> orderArgs = [];
   final List<String> _conditions = [];
 
   /// `WHERE …`, or empty when nothing filters.
@@ -28,11 +35,33 @@ final class QuerySql {
     BookmarkSort.created: 'b.created_at DESC, b.id DESC',
     BookmarkSort.updated: 'b.updated_at DESC, b.id DESC',
     BookmarkSort.title: "b.title = '', b.title COLLATE NOCASE, b.id",
+    BookmarkSort.relevance: 'b.created_at DESC, b.id DESC',
   };
+
+  /// How well a bookmark matches one search word: 3 when the title has it,
+  /// plus 2 when a tag does, plus 1 each for the URL and the description.
+  static const _wordScore =
+      '(b.title $_like) * 3 + '
+      '(EXISTS ($_tagIds WHERE bt.bookmark_id = b.id AND t.name $_like)) * 2 + '
+      '(b.url $_like) + (b.description $_like)';
 
   static const _like = r"LIKE ? ESCAPE '\'";
 
   static const _tagIds = 'SELECT bt.bookmark_id FROM bookmark_tags bt JOIN tags t ON t.id = bt.tag_id';
+
+  /// [BookmarkSort.relevance] puts the highest sum of [_wordScore] over
+  /// [words] first; ties, and a query without words, go newest first.
+  void _order(BookmarkSort sort, List<String> words) {
+    if (sort != BookmarkSort.relevance || words.isEmpty) {
+      orderBy = _orderBy[sort]!;
+      return;
+    }
+    orderBy = '${List.filled(words.length, '($_wordScore)').join(' + ')} DESC, ${_orderBy[sort]}';
+    for (final word in words) {
+      final pattern = '%${_escapeLike(word)}%';
+      orderArgs.addAll([pattern, pattern.toLowerCase(), pattern, pattern]);
+    }
+  }
 
   void _state(BookmarkState state) {
     switch (state) {

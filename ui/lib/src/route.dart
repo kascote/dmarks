@@ -70,7 +70,11 @@ final class Route {
     toRead: view == View.toRead ? true : null,
     favorite: view == View.favorites ? true : null,
     invalid: view == View.invalid ? true : null,
-    sort: view == View.trash ? BookmarkSort.updated : BookmarkSort.created,
+    sort: view == View.trash
+        ? BookmarkSort.updated
+        : text.trim().isEmpty
+        ? BookmarkSort.created
+        : BookmarkSort.relevance,
     limit: limit,
     offset: offset,
   );

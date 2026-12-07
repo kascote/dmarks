@@ -29,9 +29,13 @@ class ListCommand extends DbCommand {
       ..addOption(
         'sort',
         allowed: [for (final s in BookmarkSort.values) s.name],
-        defaultsTo: BookmarkSort.created.name,
-        allowedHelp: {'created': 'newest first', 'updated': 'last changed first', 'title': 'A to Z'},
-        help: 'Order.',
+        allowedHelp: {
+          'created': 'newest first',
+          'updated': 'last changed first',
+          'title': 'A to Z',
+          'relevance': 'best match for the words first (title, then tags, then URL and description)',
+        },
+        help: 'Order (default: relevance when words are given, created otherwise).',
       )
       ..addOption(
         'limit',
@@ -49,23 +53,30 @@ class ListCommand extends DbCommand {
 
   @override
   String get description =>
-      'List bookmarks, newest first.\n\n'
-      'Words given must each appear in the title, URL, description or a tag (case-insensitive).';
+      'List bookmarks, or search them.\n\n'
+      'Words given must each appear in the title, URL, description or a tag (case-insensitive); '
+      'the best matches come first.';
 
   @override
   String get invocation => 'dmarks list [words...] [options]';
 
   @override
   Future<int> run() async {
+    final text = args.rest.join(' ');
+    final sort = args.option('sort');
     final query = BookmarkQuery(
-      text: args.rest.join(' '),
+      text: text,
       tags: tagArgs(args.multiOption('tag')),
       tagMatch: args.flag('all-tags') ? TagMatch.all : TagMatch.any,
       state: BookmarkState.values.byName(args.option('state')!),
       invalid: flagFilter('invalid'),
       toRead: flagFilter('to-read'),
       favorite: flagFilter('favorite'),
-      sort: BookmarkSort.values.byName(args.option('sort')!),
+      sort: sort != null
+          ? BookmarkSort.values.byName(sort)
+          : text.trim().isEmpty
+          ? BookmarkSort.created
+          : BookmarkSort.relevance,
       limit: intOption('limit', min: 1, max: BookmarkQuery.maxLimit)!,
       offset: intOption('offset')!,
     );

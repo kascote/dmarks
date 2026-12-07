@@ -264,6 +264,7 @@ final class Store {
     final total = _db.select('SELECT count(*) AS n FROM bookmarks b ${sql.where}', sql.args).single['n'] as int;
     final items = _select('${sql.where} ORDER BY ${sql.orderBy} LIMIT ? OFFSET ?', [
       ...sql.args,
+      ...sql.orderArgs,
       query.limit,
       query.offset,
     ]);

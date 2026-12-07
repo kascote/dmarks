@@ -48,6 +48,8 @@ void main() {
       final trash = const Route(view: View.trash).query();
       expect((trash.state, trash.sort), (BookmarkState.deleted, BookmarkSort.updated));
       expect(const Route().query().toParams(), isEmpty);
+      expect(const Route(text: ' ').query().sort, BookmarkSort.created);
+      expect(const Route(text: 'x', view: View.trash).query().sort, BookmarkSort.updated);
     });
 
     test('carries the text, the tag and the page', () {
@@ -55,6 +57,7 @@ void main() {
       expect(q.toParams(), {
         'q': ['dart vm'],
         'tag': ['dev'],
+        'sort': ['relevance'],
         'limit': ['20'],
         'offset': ['40'],
       });

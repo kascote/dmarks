@@ -274,6 +274,35 @@ void main() {
       ]);
     });
 
+    test('sorts by relevance: title, then tag, then URL or description; ties newest first', () {
+      NewBookmark mark(
+        String url,
+        int year, {
+        String title = '',
+        String description = '',
+        List<String> tags = const [],
+      }) => NewBookmark(url: url, title: title, description: description, tags: tags, createdAt: DateTime.utc(year));
+      marks
+        ..add(mark('https://t.example/', 2020, title: 'Dart news'))
+        ..add(mark('https://g.example/', 2021, tags: ['dart']))
+        ..add(mark('https://dart.example/', 2022))
+        ..add(mark('https://d.example/', 2023, description: 'about DART'))
+        ..add(mark('https://vm.example/', 2024, title: 'The Dart VM', tags: ['dart']));
+      const relevance = BookmarkQuery(text: 'dart', sort: BookmarkSort.relevance);
+      expect(urls(relevance), [
+        'https://vm.example/', // title + tag
+        'https://t.example/', // title
+        'https://g.example/', // tag
+        'https://d.example/', // description, newer
+        'https://dart.example/', // URL
+      ]);
+      expect(urls(const BookmarkQuery(text: 'dart vm', sort: BookmarkSort.relevance)).first, 'https://vm.example/');
+      expect(urls(const BookmarkQuery(sort: BookmarkSort.relevance)), urls(const BookmarkQuery()));
+      final page = marks.query(const BookmarkQuery(text: 'dart', sort: BookmarkSort.relevance, limit: 2, offset: 2));
+      expect(page.total, 5);
+      expect([for (final b in page.items) b.url], ['https://g.example/', 'https://d.example/']);
+    });
+
     test('paging: limit and offset with the total of all matches', () {
       for (var i = 0; i < 7; i++) {
         add('https://example.com/$i', tags: ['t$i']);

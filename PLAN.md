@@ -18,8 +18,8 @@ Update this table as work lands; it is the first thing to read when resuming.
 | 2 Import | done (local) | `dmarks import`; parsers in `lib/src/import/`, merge rules in `Bookmarks.import` |
 | 3 CLI parity | done (local) | `add` `list` `show` `update` `delete` `restore` `purge` `tags` `validate` `backup`; fetch in `lib/src/fetch/` on `dart:io` `HttpClient` (not `package:http`); check rules in `lib/src/core/check.dart`, runs in `validator.dart` |
 | 4 Server and API | done (local) | Routes in `lib/src/server/api.dart` (table in its doc comment); guard in `guard.dart`; query params, request bodies, `Stats`, `ApiError` in `packages/model`; `service` in `lib/src/service/launchd.dart` (label `local.dmarks`); every file location resolved in `lib/src/paths.dart` |
-| 5 Admin UI | done (local) | State, API client, route and formatting in pure Dart (`ui/lib/src/{state,api,route,format,edit}.dart`, VM tests); views in `list_view` `editor` `tags_view` `shell` `keys` `app` (Chrome tests, fake server in `ui/test/support/`). `displayUrl`/`punycodeDecode` added to `packages/model`. Refinements Q5.1, Q5.6–Q5.8, Q5.10 at their starting points; Q5.1 relevance sort not done |
-| 6 Bookmarklet | done (local) | `/add` popup = second entry point (`ui/web/add.{html,dart}`; logic in `ui/lib/src/add.dart`, view in `add_view.dart`); the static handler serves an extensionless path from its `.html`. Bookmarklet code in `bookmarklet.dart`, page as `?view=bookmarklet`. Tag input extracted from the editor into `tag_field.dart`. `BookmarkQuery.url` (D51). Review on strict-CSP sites still to do |
+| 5 Admin UI | done (local) | State, API client, route and formatting in pure Dart (`ui/lib/src/{state,api,route,format,edit}.dart`, VM tests); views in `list_view` `editor` `tags_view` `shell` `keys` `app` (Chrome tests, fake server in `ui/test/support/`). `displayUrl`/`punycodeDecode` added to `packages/model`. Refinements Q5.6–Q5.8, Q5.10 at their starting points. Q5.1 built: `BookmarkSort.relevance` (score in `lib/src/db/query_sql.dart`), the default in the UI and `list` when there are words (not in the trash view) |
+| 6 Bookmarklet | done (local) | `/add` popup = second entry point (`ui/web/add.{html,dart}`; logic in `ui/lib/src/add.dart`, view in `add_view.dart`); the static handler serves an extensionless path from its `.html`. Bookmarklet code in `bookmarklet.dart`, page as `?view=bookmarklet`. Tag input extracted from the editor into `tag_field.dart`. `BookmarkQuery.url` (D51). Reviewed on Firefox and Chrome; Safari still to try |
 
 ### Open questions
 
@@ -344,6 +344,7 @@ application works is decided before building; pure UI behaviour is a
 - **Q5.1 Search ranking** — refinement. *Start:* when the query has text, a
   `relevance` sort (title 3, tag 2, URL/description 1, ties by created) as a
   new `BookmarkQuery.sort` value; until then D19's order.
+  *Built:* scores summed over the words (URL and description 1 each).
 - **Q5.2 Recording opens** — decided → D43.
 - **Q5.3 Security headers and rendering** — decided → D44.
 - **Q5.4 Endpoints the UI needs** — decided → D45.

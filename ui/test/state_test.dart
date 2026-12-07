@@ -61,7 +61,7 @@ void main() {
     expect(server.log, isEmpty);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     await pumpQueue();
-    expect(server.log, ['GET /api/bookmarks?q=dar']);
+    expect(server.log, ['GET /api/bookmarks?q=dar&sort=relevance']);
     expect(ids(), [1]);
   });
 

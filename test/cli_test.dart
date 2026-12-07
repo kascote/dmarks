@@ -192,6 +192,10 @@ Future<void> main() async {
       expect(all.out.indexOf('Gamma'), lessThan(all.out.indexOf('Alpha')), reason: 'newest first');
 
       expect((await dm(['list', 'alp'])).out, allOf(contains('Alpha'), isNot(contains('Beta'))));
+      final ranked = (await dm(['list', 'x'])).out;
+      expect(ranked.indexOf('Gamma'), greaterThan(ranked.indexOf('Alpha')), reason: 'tag match before URL-only');
+      final byDate = (await dm(['list', 'x', '--sort', 'created'])).out;
+      expect(byDate.indexOf('Gamma'), lessThan(byDate.indexOf('Alpha')));
       expect((await dm(['list', '-t', 'x', '-t', 'y', '--all-tags'])).out, contains('1–1 of 1'));
       expect((await dm(['list', '--favorite'])).out, allOf(contains('Beta'), contains('(favorite)')));
       expect((await dm(['list', '--no-favorite'])).out, contains('1–2 of 2'));

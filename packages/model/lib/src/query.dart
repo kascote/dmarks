@@ -15,6 +15,11 @@ enum BookmarkSort {
 
   /// A to Z, case-insensitive; untitled last.
   title,
+
+  /// Best match for the search words first: a word in the title counts
+  /// most, then in a tag, then in the URL or the description. Ties, and a
+  /// query without words, newest first.
+  relevance,
 }
 
 final _whitespace = RegExp(r'\s+');
