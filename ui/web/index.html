@@ -9,13 +9,20 @@
   <script defer src="/main.dart.js"></script>
 </head>
 <body>
-  <header>
-    <img src="/logo.svg" alt="" width="32" height="32">
-    <h1>dmarks</h1>
+  <header class="top">
+    <a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28"><span>dmarks</span></a>
+    <input id="search" type="search" placeholder="Search bookmarks" aria-label="Search"
+           autocomplete="off" spellcheck="false" autofocus>
     <span id="status" class="status"></span>
   </header>
-  <main>
-    <p class="empty">Nothing here yet.</p>
-  </main>
+  <div class="layout">
+    <nav id="views" class="views" aria-label="Views"></nav>
+    <main>
+      <section id="bookmarks" aria-label="Bookmarks"></section>
+      <section id="tags" aria-label="Tags" hidden></section>
+    </main>
+  </div>
+  <footer id="keys" class="keys" aria-label="Keyboard shortcuts"></footer>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

@@ -102,3 +102,28 @@ String _decodeName(String raw) {
     return raw;
   }
 }
+
+/// [url] as a person reads it: no scheme, `xn--` host labels decoded to
+/// Unicode, no lone `/` path; path, query and fragment as stored. Text that
+/// does not parse comes back unchanged.
+String displayUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.host.isEmpty) return url;
+  final at = url.indexOf(uri.host, url.indexOf('//') + 2);
+  if (at < 0) return url;
+  final rest = url.substring(at + uri.host.length);
+  return '${unicodeHost(uri.host)}${rest == '/' ? '' : rest}';
+}
+
+/// [host] with each `xn--` label decoded; a label that is not valid
+/// punycode stays as it is.
+String unicodeHost(String host) => host.split('.').map(_unicodeLabel).join('.');
+
+String _unicodeLabel(String label) {
+  if (!label.toLowerCase().startsWith('xn--')) return label;
+  try {
+    return punycodeDecode(label.substring(4));
+  } on FormatException {
+    return label;
+  }
+}

@@ -138,4 +138,21 @@ void main() {
       });
     });
   });
+
+  group('displayUrl', () {
+    test('drops the scheme and a lone slash', () {
+      expect(displayUrl('https://example.com/'), 'example.com');
+      expect(displayUrl('http://example.com:8080/a/b?c=1#d'), 'example.com:8080/a/b?c=1#d');
+    });
+
+    test('decodes punycode hosts', () {
+      expect(displayUrl('https://xn--bcher-kva.example/x'), 'bücher.example/x');
+      expect(displayUrl(canonicalUrl('https://münchen.de/')), 'münchen.de');
+    });
+
+    test('leaves bad punycode and non-URLs alone', () {
+      expect(displayUrl('https://xn--!!.example/'), 'xn--!!.example');
+      expect(displayUrl('not a url'), 'not a url');
+    });
+  });
 }

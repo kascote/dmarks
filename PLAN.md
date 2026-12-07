@@ -18,7 +18,7 @@ Update this table as work lands; it is the first thing to read when resuming.
 | 2 Import | done (local) | `dmarks import`; parsers in `lib/src/import/`, merge rules in `Bookmarks.import` |
 | 3 CLI parity | done (local) | `add` `list` `show` `update` `delete` `restore` `purge` `tags` `validate` `backup`; fetch in `lib/src/fetch/` on `dart:io` `HttpClient` (not `package:http`); check rules in `lib/src/core/check.dart`, runs in `validator.dart` |
 | 4 Server and API | done (local) | Routes in `lib/src/server/api.dart` (table in its doc comment); guard in `guard.dart`; query params, request bodies, `Stats`, `ApiError` in `packages/model`; `service` in `lib/src/service/launchd.dart` (label `local.dmarks`); every file location resolved in `lib/src/paths.dart` |
-| 5 Admin UI | — | Questions decided (D43–D49); refinements after it works |
+| 5 Admin UI | done (local, uncommitted) | State, API client, route and formatting in pure Dart (`ui/lib/src/{state,api,route,format,edit}.dart`, VM tests); views in `list_view` `editor` `tags_view` `shell` `keys` `app` (Chrome tests, fake server in `ui/test/support/`). `displayUrl`/`punycodeDecode` added to `packages/model`. Refinements Q5.1, Q5.6–Q5.8, Q5.10 at their starting points; Q5.1 relevance sort not done |
 | 6 Bookmarklet | — | |
 
 ### Open questions
@@ -353,6 +353,8 @@ application works is decided before building; pure UI behaviour is a
   appends the next page, "50 of 1,234" shown.
 - **Q5.7 Keyboard map** — refinement. *Start:* `/` search, ↑/↓ move,
   `Enter` opens in a new tab (maybe), `Esc` clears, `e` edit, `d` delete.
+  *Built:* also j/k, `o`, `f`, `t`, `r`. First use: feels a bit off; review
+  after some day-to-day use.
 - **Q5.8 Editing** — refinement. *Start:* to-read/favorite toggles in the
   row; a `<dialog>` with explicit save for the rest, PATCH of changed fields
   only; delete without confirm, with an "Undo" toast (restore); last write

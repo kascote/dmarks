@@ -15,4 +15,15 @@ void main() {
     };
     cases.forEach((input, expected) => expect(punycodeEncode(input), expected, reason: input));
   });
+
+  test('punycodeDecode reverses punycodeEncode', () {
+    for (final label in ['bücher', 'münchen', 'mañana', 'ドメイン名例', 'ü', '他们为什么不说中文', '3年B組金八先生']) {
+      expect(punycodeDecode(punycodeEncode(label)), label);
+    }
+  });
+
+  test('punycodeDecode rejects malformed input', () {
+    expect(() => punycodeDecode('abc-!'), throwsFormatException);
+    expect(() => punycodeDecode('kva-9'), throwsFormatException);
+  });
 }

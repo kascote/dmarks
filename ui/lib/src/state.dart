@@ -1,0 +1,298 @@
+import 'dart:async';
+
+import 'package:model/model.dart';
+import 'package:observe/observe.dart';
+
+import 'api.dart';
+import 'edit.dart';
+import 'format.dart';
+import 'route.dart';
+
+/// A short message for the toast: what just happened, maybe with one
+/// action such as Undo.
+final class Notice {
+  const new(this.text, {this.action, this.error = false});
+
+  final String text;
+  final ({String label, void Function() run})? action;
+  final bool error;
+
+  @override
+  String toString() => 'Notice($text)';
+}
+
+/// Everything the page shows, as signals, and every change a person can
+/// make. No DOM here: the views bind to these signals and call these
+/// methods.
+///
+/// The list is one query to the server per [route]: typing waits for
+/// [debounce] of quiet, a newer request cancels the one in flight, and
+/// [loadMore] appends the next [pageSize] bookmarks.
+class AppState {
+  new(
+    this.api, {
+    this.debounce = const Duration(milliseconds: 150),
+    this.pageSize = BookmarkQuery.defaultLimit,
+    this.noticeFor = const Duration(seconds: 6),
+  });
+
+  final Api api;
+  final Duration debounce;
+  final int pageSize;
+  final Duration noticeFor;
+
+  final Signal<Route> route = Signal(const Route());
+
+  /// The bookmarks loaded so far for [route], and how many match in all.
+  final items = Signal<List<Bookmark>>(const []);
+  final Signal<int> total = Signal(0);
+  final Signal<bool> loading = Signal(false);
+
+  /// Why the list could not be loaded; `null` when it was.
+  final loadError = Signal<String?>(null);
+
+  /// Index into [items] of the keyboard selection; -1 for none.
+  final Signal<int> selected = Signal(-1);
+
+  final stats = Signal<Stats?>(null);
+
+  /// Every tag with its count, for autocomplete and the tags view.
+  final tags = Signal<List<Tag>>(const []);
+
+  final notice = Signal<Notice?>(null);
+
+  late final ReadonlySignal<bool> hasMore = computed(() => items.value.length < total.value);
+
+  late final ReadonlySignal<Bookmark?> current = computed(() {
+    final list = items.value;
+    final i = selected.value;
+    return i >= 0 && i < list.length ? list[i] : null;
+  });
+
+  Timer? _typing;
+  Timer? _noticeTimer;
+  Completer<void>? _cancel;
+  int _generation = 0;
+
+  /// Shows [start] and loads the counts and the tags.
+  void start(Route start) {
+    go(start);
+    refreshCounts();
+  }
+
+  /// Changes the search text; the list follows once typing pauses.
+  void type(String text) {
+    if (text == route.peek().text) return;
+    route.value = route.peek().copyWith(text: text);
+    _typing?.cancel();
+    _typing = Timer(debounce, () => unawaited(_load(append: false)));
+  }
+
+  /// Shows [next] now.
+  void go(Route next) {
+    _typing?.cancel();
+    route.value = next;
+    unawaited(_load(append: false));
+  }
+
+  /// Narrows the list to [tag] (or widens it again with `null`), in the
+  /// current view, or in all bookmarks when on the tags view.
+  void filterByTag(String? tag) {
+    final r = route.peek();
+    go(r.copyWith(tag: () => tag, view: r.view == View.tags ? View.all : null));
+  }
+
+  /// Loads the list for the current route again from the start.
+  Future<void> reload() => _load(append: false);
+
+  Future<void> loadMore() async {
+    if (loading.peek() || !hasMore.peek()) return;
+    await _load(append: true);
+  }
+
+  /// Moves the selection by [delta], staying within the list.
+  void move(int delta) {
+    final count = items.peek().length;
+    if (count == 0) return;
+    selected.value = (selected.peek() + delta).clamp(0, count - 1);
+  }
+
+  void select(BookmarkId id) {
+    final i = items.peek().indexWhere((b) => b.id == id);
+    if (i >= 0) selected.value = i;
+  }
+
+  Future<void> toggleFavorite(Bookmark b) =>
+      _change(() => api.update(b.id, BookmarkPatch(favorite: !b.favorite)), _replace);
+
+  Future<void> toggleToRead(Bookmark b) => _change(() => api.update(b.id, BookmarkPatch(toRead: !b.toRead)), _replace);
+
+  /// Moves [b] to the trash, with an Undo that brings it back in place.
+  Future<void> delete(Bookmark b) => _change(() => api.delete(b.id), (deleted) {
+    final at = _remove(b.id);
+    _notify(
+      Notice(
+        'Moved “${displayTitle(b)}” to the trash',
+        action: (label: 'Undo', run: () => unawaited(_undoDelete(deleted, at))),
+      ),
+    );
+  });
+
+  /// Takes [b] out of the trash.
+  Future<void> restore(Bookmark b) => _change(() => api.restore(b.id), (restored) {
+    if (route.peek().view == View.trash) {
+      _remove(b.id);
+    } else {
+      _replace(restored);
+    }
+    _notify(Notice('Restored “${displayTitle(b)}”'));
+  });
+
+  /// Saves [edit] to [b]. Throws an [ApiException] for the edit form to
+  /// show (such as a URL another bookmark has); other failures too.
+  Future<void> save(Bookmark b, Edit edit) async {
+    final saved = await edit.save(api, b.id);
+    if (saved == null) return;
+    _replace(saved);
+    refreshCounts();
+  }
+
+  /// Renames tag [from] to [to] (merging with [to] if it exists).
+  Future<void> renameTag(String from, String to) => _tagChange(() => api.renameTag(from, to), () {
+    final name = normalizeTag(to);
+    if (route.peek().tag == from) route.value = route.peek().copyWith(tag: () => name);
+    _notify(Notice('Renamed “$from” to “$name”'));
+  });
+
+  /// Removes tag [name] from every bookmark.
+  Future<void> deleteTag(String name) => _tagChange(() => api.deleteTag(name), () {
+    if (route.peek().tag == name) route.value = route.peek().copyWith(tag: () => null);
+    _notify(Notice('Deleted tag “$name”'));
+  });
+
+  /// Loads [stats] and [tags] again; a failure leaves them as they were.
+  void refreshCounts() {
+    unawaited(_quietly(() async => stats.value = await api.stats()));
+    unawaited(_quietly(() async => tags.value = await api.tags()));
+  }
+
+  void dismissNotice() {
+    _noticeTimer?.cancel();
+    notice.value = null;
+  }
+
+  void dispose() {
+    _typing?.cancel();
+    _noticeTimer?.cancel();
+    _cancel?.complete();
+  }
+
+  Future<void> _load({required bool append}) async {
+    _typing?.cancel();
+    _cancel?.complete();
+    final cancel = _cancel = Completer<void>();
+    final generation = ++_generation;
+    final r = route.peek();
+    if (r.view == View.tags) return _settle(items: const [], total: 0);
+
+    loading.value = true;
+    try {
+      final offset = append ? items.peek().length : 0;
+      final page = await api.bookmarks(
+        r.query(limit: pageSize, offset: offset),
+        cancel: cancel.future,
+      );
+      if (generation != _generation) return;
+      _settle(items: append ? [...items.peek(), ...page.items] : page.items, total: page.total);
+      if (!append) selected.value = page.items.isEmpty ? -1 : 0;
+    } on Cancelled {
+      return;
+    } on ApiException catch (e) {
+      if (generation == _generation) {
+        batch(() {
+          loadError.value = e.message;
+          loading.value = false;
+        });
+        _cancel = null;
+      }
+    }
+  }
+
+  void _settle({required List<Bookmark> items, required int total}) => batch(() {
+    this.items.value = items;
+    this.total.value = total;
+    loadError.value = null;
+    loading.value = false;
+    _cancel = null;
+  });
+
+  Future<void> _undoDelete(Bookmark b, int at) => _change(() => api.restore(b.id), (restored) {
+    dismissNotice();
+    if (route.peek().view == View.trash) return;
+    final list = [...items.peek()]..insert(at.clamp(0, items.peek().length), restored);
+    batch(() {
+      items.value = list;
+      total.value = total.peek() + 1;
+      selected.value = at.clamp(0, list.length - 1);
+    });
+  });
+
+  /// Runs [call]; on success hands its bookmark to [then] and refreshes the
+  /// counts, on failure says why.
+  Future<void> _change(Future<Bookmark> Function() call, void Function(Bookmark) then) async {
+    try {
+      then(await call());
+      refreshCounts();
+    } on ApiException catch (e) {
+      _notify(Notice(e.message, error: true));
+    }
+  }
+
+  Future<void> _tagChange(Future<void> Function() call, void Function() then) async {
+    try {
+      await call();
+      then();
+      refreshCounts();
+      if (route.peek().view != View.tags) await reload();
+    } on ApiException catch (e) {
+      _notify(Notice(e.message, error: true));
+    } on InvalidTag catch (e) {
+      _notify(Notice(e.message, error: true));
+    }
+  }
+
+  void _replace(Bookmark b) {
+    items.value = [
+      for (final old in items.peek())
+        if (old.id == b.id) b else old,
+    ];
+  }
+
+  /// Drops bookmark [id] from the list; returns where it was.
+  int _remove(BookmarkId id) {
+    final list = items.peek();
+    final at = list.indexWhere((b) => b.id == id);
+    if (at < 0) return 0;
+    final rest = [...list]..removeAt(at);
+    batch(() {
+      items.value = rest;
+      total.value = total.peek() - 1;
+      selected.value = rest.isEmpty ? -1 : selected.peek().clamp(0, rest.length - 1);
+    });
+    return at;
+  }
+
+  void _notify(Notice next) {
+    _noticeTimer?.cancel();
+    notice.value = next;
+    _noticeTimer = Timer(noticeFor, () => notice.value = null);
+  }
+
+  static Future<void> _quietly(Future<void> Function() call) async {
+    try {
+      await call();
+    } on ApiException {
+      return;
+    }
+  }
+}

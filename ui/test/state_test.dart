@@ -1,0 +1,213 @@
+import 'package:dmarks_ui/src/api.dart';
+import 'package:dmarks_ui/src/edit.dart';
+import 'package:dmarks_ui/src/route.dart';
+import 'package:dmarks_ui/src/state.dart';
+import 'package:model/model.dart';
+import 'package:test/test.dart';
+
+import 'support/fake_server.dart';
+
+void main() {
+  late FakeServer server;
+  late AppState state;
+
+  AppState make(List<Bookmark> marks, {int pageSize = 50}) {
+    server = FakeServer(marks);
+    return state = AppState(Api(server.send), pageSize: pageSize);
+  }
+
+  List<int> ids() => [for (final b in state.items.value) b.id.value];
+
+  tearDown(() => state.dispose());
+
+  test('start loads the route, the counts and the tags', () async {
+    make([
+      mark(1, tags: ['a']),
+      mark(2, favorite: true),
+      mark(3, deleted: true),
+    ]).start(const Route());
+    await pumpQueue();
+    expect(ids(), [2, 1]);
+    expect(state.total.value, 2);
+    expect(state.selected.value, 0);
+    expect(state.stats.value!.trash, 1);
+    expect(state.tags.value.single.name, 'a');
+  });
+
+  test('views narrow the list', () async {
+    make([mark(1, toRead: true), mark(2, favorite: true), mark(3, deleted: true), mark(4, invalid: true)]);
+    for (final (view, expected) in [
+      (View.toRead, [1]),
+      (View.favorites, [2]),
+      (View.trash, [3]),
+      (View.invalid, [4]),
+    ]) {
+      state.go(Route(view: view));
+      await pumpQueue();
+      expect(ids(), expected, reason: view.name);
+    }
+  });
+
+  test('typing waits for a pause before searching', () async {
+    make([mark(1, title: 'dart'), mark(2, title: 'css')]).start(const Route());
+    await pumpQueue();
+    server.log.clear();
+    state
+      ..type('d')
+      ..type('da')
+      ..type('dar');
+    expect(state.route.value.text, 'dar');
+    await pumpQueue();
+    expect(server.log, isEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await pumpQueue();
+    expect(server.log, ['GET /api/bookmarks?q=dar']);
+    expect(ids(), [1]);
+  });
+
+  test('a newer search cancels the one in flight', () async {
+    make([mark(1, title: 'dart'), mark(2, title: 'css')])
+      ..start(const Route())
+      ..go(const Route(text: 'css'));
+    server.hold = true;
+    await pumpQueue();
+    // The first list request was not held; hold the next two.
+    state
+      ..go(const Route(text: 'dart'))
+      ..go(const Route(text: 'css'));
+    await pumpQueue();
+    expect(server.held, hasLength(1), reason: 'the dart request was cancelled');
+    await server.release();
+    expect(ids(), [2]);
+    expect(state.loading.value, isFalse);
+  });
+
+  test('load more appends the next page', () async {
+    make([for (var i = 1; i <= 5; i++) mark(i)], pageSize: 2).start(const Route());
+    await pumpQueue();
+    expect(ids(), [5, 4]);
+    expect(state.hasMore.value, isTrue);
+    await state.loadMore();
+    await state.loadMore();
+    expect(ids(), [5, 4, 3, 2, 1]);
+    expect(state.hasMore.value, isFalse);
+    server.log.clear();
+    await state.loadMore();
+    expect(server.log, isEmpty);
+  });
+
+  test('move keeps the selection inside the list', () async {
+    make([mark(1), mark(2), mark(3)]).start(const Route());
+    await pumpQueue();
+    state.move(-1);
+    expect(state.selected.value, 0);
+    state
+      ..move(1)
+      ..move(5);
+    expect(state.current.value!.id.value, 1);
+  });
+
+  test('toggles replace the bookmark in place', () async {
+    make([mark(1), mark(2)]).start(const Route());
+    await pumpQueue();
+    await state.toggleFavorite(state.items.value[1]);
+    await state.toggleToRead(state.items.value[1]);
+    expect(state.items.value[1].favorite, isTrue);
+    expect(state.items.value[1].toRead, isTrue);
+    await pumpQueue();
+    expect(state.stats.value!.favorites, 1);
+  });
+
+  test('delete removes the row, and Undo puts it back in place', () async {
+    make([mark(1, title: 'One'), mark(2), mark(3)]).start(const Route());
+    await pumpQueue();
+    await state.delete(state.items.value[1]);
+    expect(ids(), [3, 1]);
+    expect(state.total.value, 2);
+    final notice = state.notice.value!;
+    expect(notice.text, 'Moved “example.com/2” to the trash');
+    notice.action!.run();
+    await pumpQueue();
+    expect(ids(), [3, 2, 1]);
+    expect(state.total.value, 3);
+    expect(server[2].isDeleted, isFalse);
+    expect(state.notice.value, isNull);
+  });
+
+  test('restore takes a bookmark out of the trash view', () async {
+    make([mark(1, deleted: true), mark(2, deleted: true)]).start(const Route(view: View.trash));
+    await pumpQueue();
+    await state.restore(state.items.value.first);
+    expect(ids(), [1]);
+    expect(state.notice.value!.text, startsWith('Restored'));
+  });
+
+  test('a failed change says why', () async {
+    make([mark(1)]).start(const Route());
+    await pumpQueue();
+    server.failNext = 500;
+    await state.toggleFavorite(state.items.value.single);
+    expect(state.notice.value!.error, isTrue);
+    expect(state.notice.value!.text, 'Failed on purpose');
+    expect(state.items.value.single.favorite, isFalse);
+  });
+
+  test('a failed load is shown, and the next one clears it', () async {
+    make([mark(1)]);
+    server.failNext = 500;
+    state.start(const Route());
+    await pumpQueue();
+    expect(state.loadError.value, 'Failed on purpose');
+    await state.reload();
+    expect(state.loadError.value, isNull);
+    expect(ids(), [1]);
+  });
+
+  test('save replaces the bookmark; a conflict is thrown for the form', () async {
+    make([mark(1), mark(2)]).start(const Route());
+    await pumpQueue();
+    final b = server[1];
+    await state.save(b, Edit.between(b, url: b.url, title: 'T', description: '', tags: ['x']));
+    expect(state.items.value[1].title, 'T');
+    final conflict = Edit.between(b, url: 'https://example.com/2', title: 'T', description: '', tags: ['x']);
+    await expectLater(state.save(b, conflict), throwsA(isA<ApiException>()));
+  });
+
+  test('filterByTag keeps the view, except from the tags view', () async {
+    make([
+      mark(1, tags: ['a'], toRead: true),
+      mark(2, tags: ['a']),
+    ]).start(const Route(view: View.toRead));
+    state.filterByTag('a');
+    await pumpQueue();
+    expect(ids(), [1]);
+    state
+      ..go(const Route(view: View.tags))
+      ..filterByTag('a');
+    expect(state.route.value.view, View.all);
+  });
+
+  test('renaming the filtered tag follows it', () async {
+    make([
+      mark(1, tags: ['old']),
+    ]).start(const Route(tag: 'old'));
+    await pumpQueue();
+    await state.renameTag('old', ' New ');
+    await pumpQueue();
+    expect(state.route.value.tag, 'new');
+    expect(state.items.value.single.tags, ['new']);
+    expect(state.tags.value.single.name, 'new');
+    await state.deleteTag('new');
+    await pumpQueue();
+    expect(state.route.value.tag, isNull);
+    expect(state.tags.value, isEmpty);
+  });
+
+  test('the tags view loads no bookmarks', () async {
+    make([mark(1)]).start(const Route(view: View.tags));
+    await pumpQueue();
+    expect(server.log, isNot(contains(startsWith('GET /api/bookmarks'))));
+    expect(state.items.value, isEmpty);
+    expect(state.loading.value, isFalse);
+  });
+}

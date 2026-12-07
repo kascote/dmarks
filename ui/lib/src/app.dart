@@ -1,11 +1,50 @@
 import 'dart:async';
-import 'dart:js_interop';
 
 import 'package:domkit/domkit.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
+import 'editor.dart';
 import 'info.dart';
+import 'keys.dart';
+import 'list_view.dart';
+import 'prompt.dart';
+import 'route.dart';
+import 'shell.dart';
+import 'state.dart';
+import 'tags_view.dart';
+
+/// Mounts the whole page on the elements of `index.html` and starts it on
+/// the route in the page URL. The route and the URL stay in step: typing
+/// replaces the history entry, a change of view or tag adds one, so Back
+/// works and every view can be bookmarked.
+Dispose mountApp(AppState state) {
+  // Before anything binds to the route: syncing the URL starts from it.
+  state.start(Route.parse(window.location.search));
+  final search = $<HTMLInputElement>('#search');
+  final bookmarks = $<HTMLElement>('#bookmarks');
+  final tags = $<HTMLElement>('#tags');
+  final prompt = Prompt(document.body!);
+  final editor = Editor(document.body!, state);
+  bool modal() => editor.isOpen || prompt.isOpen;
+
+  final scope = Disposer()
+    ..add(prompt.dispose)
+    ..add(editor.dispose)
+    ..add(mountStatus($<HTMLElement>('#status'), state.api.info))
+    ..add(mountNav($<HTMLElement>('#views'), state))
+    ..add(mountList(bookmarks, state, onEdit: editor.open))
+    ..add(mountTags(tags, state, prompt))
+    ..add(mountToast($<HTMLElement>('#toast'), state))
+    ..add(mountKeyHints($<HTMLElement>('#keys')))
+    ..add(bindKeys(state, search: search, open: openBookmark, edit: editor.open, modal: modal))
+    ..add(effect(() => _showView(state.route.value.view, bookmarks: bookmarks, tags: tags, search: search)))
+    ..add(effect(() => _syncSearch(search, state.route.value.text)))
+    ..add(_syncUrl(state))
+    ..add(on(window, 'popstate', (_) => state.go(Route.parse(window.location.search))))
+    ..add(state.dispose);
+  return scope.dispose;
+}
 
 /// Shows the server's version in [target], loaded with [loadInfo]; while
 /// loading it says so, and on failure it says the server is unreachable.
@@ -29,10 +68,61 @@ Dispose mountStatus(HTMLElement target, Future<Object?> Function() loadInfo) {
   return scope.dispose;
 }
 
-/// GETs [url] and returns its JSON body as Dart values. Throws a
-/// [StateError] on a non-2xx status.
-Future<Object?> fetchJson(String url) async {
-  final response = await window.fetch(url.toJS).toDart;
-  if (!response.ok) throw StateError('GET $url: ${response.status}');
-  return (await response.json().toDart).dartify();
+/// The keyboard map, as a line of `<kbd>` hints in [root].
+Dispose mountKeyHints(Element root) {
+  replaceChildren(root, [
+    for (final (keys, what) in keyHints)
+      el(
+        'span',
+        children: [
+          el('kbd', text: keys),
+          text(' $what'),
+        ],
+      ),
+  ]);
+  return () {};
+}
+
+void _showView(
+  View view, {
+  required HTMLElement bookmarks,
+  required HTMLElement tags,
+  required HTMLInputElement search,
+}) {
+  setBoolAttr(bookmarks, 'hidden', view == View.tags);
+  setBoolAttr(tags, 'hidden', view != View.tags);
+  search.placeholder = view == View.tags ? 'Filter tags' : 'Search bookmarks';
+}
+
+/// Puts [text] in the search field when the route changes from elsewhere
+/// (Back, Escape), without disturbing typing.
+void _syncSearch(HTMLInputElement search, String text) {
+  if (search.value != text) search.value = text;
+}
+
+Dispose _syncUrl(AppState state) {
+  Route? last;
+  return effect(() {
+    final route = state.route.value;
+    final previous = last ?? route;
+    last = route;
+    document.title = _title(route);
+    final search = route.toSearch();
+    if (search == window.location.search) return;
+    final url = search.isEmpty ? window.location.pathname : search;
+    if (route.view != previous.view || route.tag != previous.tag) {
+      window.history.pushState(null, '', url);
+    } else {
+      window.history.replaceState(null, '', url);
+    }
+  });
+}
+
+String _title(Route route) {
+  final parts = [
+    if (route.text.trim().isNotEmpty) route.text.trim(),
+    ?route.tag,
+    if (route.view != View.all) route.view.label,
+  ];
+  return parts.isEmpty ? 'dmarks' : '${parts.join(' · ')} — dmarks';
 }

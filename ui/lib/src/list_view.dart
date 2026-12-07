@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:domkit/domkit.dart';
+import 'package:model/model.dart';
+import 'package:observe/observe.dart';
+import 'package:web/web.dart';
+
+import 'format.dart';
+import 'icons.dart';
+import 'route.dart';
+import 'state.dart';
+
+/// Renders the bookmark list of [state] into [root]: the tag filter and
+/// count line, the rows, and "Load more". Clicking a tag filters by it;
+/// the row buttons toggle, edit, delete and restore ([onEdit] opens the
+/// editor).
+///
+/// Every text from a bookmark goes in as text, never as markup.
+Dispose mountList(Element root, AppState state, {required void Function(Bookmark) onEdit}) {
+  final filter = el<HTMLElement>('span', classes: ['filter']);
+  final count = el<HTMLElement>('span', classes: ['count'], attrs: {'aria-live': 'polite'});
+  final error = el<HTMLElement>('p', classes: ['error'], attrs: {'role': 'alert'});
+  final list = el<HTMLElement>('ol', classes: ['list'], attrs: {'aria-label': 'Bookmarks'});
+  final empty = el<HTMLElement>('p', classes: ['empty']);
+  final more = el<HTMLButtonElement>('button', classes: ['more'], attrs: {'type': 'button'}, text: 'Load more');
+  replaceChildren(root, [
+    el('div', classes: ['bar'], children: [filter, count]),
+    error,
+    list,
+    empty,
+    more,
+  ]);
+
+  final shownText = computed(() => describeShown(state.items.value.length, state.total.value));
+  final emptyText = computed(() => _emptyText(state));
+  return (Disposer()
+        ..add(effect(() => _renderFilter(filter, state.route.value.tag)))
+        ..add(bindText(shownText, count))
+        ..add(bindText(state.loadError, error))
+        ..add(effect(() => setBoolAttr(error, 'hidden', state.loadError.value == null)))
+        ..add(bindText(emptyText, empty))
+        ..add(effect(() => setBoolAttr(empty, 'hidden', emptyText.value.isEmpty)))
+        ..add(effect(() => setBoolAttr(more, 'hidden', !state.hasMore.value)))
+        ..add(effect(() => setBoolAttr(more, 'disabled', state.loading.value)))
+        ..add(bindClass(state.loading, root, 'loading'))
+        ..add(effect(() => _renderRows(list, state.items.value, untracked(() => state.selected.value))))
+        ..add(effect(() => _markSelected(list, state.selected.value)))
+        ..add(on(more, 'click', (_) => unawaited(state.loadMore())))
+        ..add(delegate(filter, 'click', 'button', (_, _) => state.filterByTag(null)))
+        ..add(delegate(list, 'click', '.row', (_, row) => state.select(_idOf(row))))
+        ..add(delegate(list, 'click', 'button.tag', (_, tag) => state.filterByTag(tag.getAttribute('data-tag'))))
+        ..add(delegate(list, 'click', 'button[data-action]', (_, button) => _act(state, button, onEdit))))
+      .dispose;
+}
+
+/// Opens [b] in a new tab, without telling the site where it came from.
+void openBookmark(Bookmark b) => window.open(b.url, '_blank', 'noopener,noreferrer');
+
+String _emptyText(AppState state) {
+  if (state.items.value.isNotEmpty || state.loadError.value != null) return '';
+  if (state.loading.value) return 'Loading…';
+  final route = state.route.value;
+  if (route.text.trim().isNotEmpty || route.tag != null) return 'Nothing matches.';
+  return _emptyView(route.view);
+}
+
+String _emptyView(View view) => switch (view) {
+  View.all => 'No bookmarks yet. Import a browser’s with: dmarks import <file>',
+  View.toRead => 'Nothing to read.',
+  View.favorites => 'No favorites yet.',
+  View.invalid => 'No dead links.',
+  View.trash => 'The trash is empty.',
+  View.tags => '',
+};
+
+void _renderFilter(HTMLElement filter, String? tag) => replaceChildren(filter, [
+  if (tag != null)
+    el(
+      'button',
+      classes: ['chip', 'active'],
+      attrs: {'type': 'button', 'title': 'Show every tag', 'aria-label': 'Remove the filter by tag $tag'},
+      children: [text(tag), Icon.close.build()],
+    ),
+]);
+
+void _renderRows(HTMLElement list, List<Bookmark> items, int selected) {
+  replaceChildren(list, [for (final b in items) bookmarkRow(b)]);
+  _markSelected(list, selected, scroll: false);
+}
+
+void _markSelected(HTMLElement list, int selected, {bool scroll = true}) {
+  final rows = list.children;
+  for (var i = 0; i < rows.length; i++) {
+    final row = rows.item(i)!;
+    final on = i == selected;
+    toggleClass(row, 'selected', on);
+    setAttr(row, 'aria-current', on ? 'true' : null);
+    if (on && scroll) row.scrollIntoView(ScrollIntoViewOptions(block: 'nearest'));
+  }
+}
+
+BookmarkId _idOf(Element row) => BookmarkId(int.parse(row.getAttribute('data-id')!));
+
+void _act(AppState state, Element button, void Function(Bookmark) onEdit) {
+  final row = button.closest('.row');
+  if (row == null) return;
+  final id = _idOf(row);
+  final b = state.items.peek().where((b) => b.id == id).firstOrNull;
+  if (b == null) return;
+  state.select(id);
+  switch (button.getAttribute('data-action')) {
+    case 'favorite':
+      unawaited(state.toggleFavorite(b));
+    case 'toread':
+      unawaited(state.toggleToRead(b));
+    case 'edit':
+      onEdit(b);
+    case 'delete':
+      unawaited(state.delete(b));
+    case 'restore':
+      unawaited(state.restore(b));
+  }
+}
+
+/// One row of the list.
+HTMLElement bookmarkRow(Bookmark b) {
+  final check = describeCheck(b);
+  return el(
+    'li',
+    classes: ['row', if (b.isInvalid) 'invalid'],
+    attrs: {'data-id': '${b.id.value}'},
+    children: [
+      el(
+        'div',
+        classes: ['body'],
+        children: [
+          el('a', classes: ['title'], attrs: _link(b.url), text: displayTitle(b)),
+          el('div', classes: ['meta'], children: _meta(b)),
+          if (b.description.trim().isNotEmpty) el('p', classes: ['desc'], text: b.description),
+          if (check != null) el('p', classes: ['check'], text: check),
+          if (b.redirectUrl case final String to) _redirect(to),
+        ],
+      ),
+      el('div', classes: ['actions'], children: b.isDeleted ? [_restoreButton()] : _buttons(b)),
+    ],
+  );
+}
+
+Map<String, String> _link(String url) => {'href': url, 'target': '_blank', 'rel': 'noopener noreferrer'};
+
+List<Node> _meta(Bookmark b) => [
+  el('span', classes: ['url'], text: displayUrl(b.url)),
+  for (final t in b.tags) el('button', classes: ['tag'], attrs: {'type': 'button', 'data-tag': t}, text: t),
+  el('time', attrs: {'datetime': b.createdAt.toIso8601String()}, text: formatDate(b.createdAt)),
+];
+
+HTMLElement _redirect(String to) => el(
+  'p',
+  classes: ['redirect'],
+  attrs: {'title': 'Apply with: dmarks validate --apply-redirects'},
+  children: [
+    text('Moved permanently to '),
+    el('a', attrs: _link(to), text: displayUrl(to)),
+  ],
+);
+
+List<Node> _buttons(Bookmark b) => [
+  _button('favorite', b.favorite ? 'Unfavorite (f)' : 'Favorite (f)', Icon.star, pressed: b.favorite),
+  _button('toread', b.toRead ? 'Mark as read (t)' : 'Read later (t)', Icon.clock, pressed: b.toRead),
+  _button('edit', 'Edit (e)', Icon.pencil),
+  _button('delete', 'Move to trash (d)', Icon.trash),
+];
+
+HTMLElement _restoreButton() => _button('restore', 'Restore (r)', Icon.restore);
+
+HTMLElement _button(String action, String label, Icon icon, {bool? pressed}) => el(
+  'button',
+  classes: ['act', action],
+  attrs: {
+    'type': 'button',
+    'data-action': action,
+    'title': label,
+    'aria-label': label,
+    if (pressed != null) 'aria-pressed': '$pressed',
+  },
+  children: [icon.build()],
+);
