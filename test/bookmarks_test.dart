@@ -245,6 +245,20 @@ void main() {
       expect(urls(const BookmarkQuery(favorite: false, toRead: false)), isEmpty);
     });
 
+    test('url: the one bookmark with that URL, in any form, in the trash too', () {
+      add('https://a.example/page?x=1');
+      final b = add('https://b.example/');
+      marks.delete(b.id);
+      expect(urls(const BookmarkQuery(url: 'HTTPS://A.example/page?x=1&utm_source=feed')), [
+        'https://a.example/page?x=1',
+      ]);
+      expect(urls(const BookmarkQuery(url: 'https://a.example/page')), isEmpty);
+      expect(urls(const BookmarkQuery(url: 'https://b.example')), isEmpty);
+      expect(urls(const BookmarkQuery(url: 'https://b.example', state: BookmarkState.all)), ['https://b.example/']);
+      expect(() => marks.query(const BookmarkQuery(url: 'about:blank')), throwsA(isA<UnsupportedScheme>()));
+      expect(() => marks.query(const BookmarkQuery(url: 'not a url')), throwsA(isA<InvalidUrl>()));
+    });
+
     test('sorts: created, updated, title', () {
       final a = marks.add(NewBookmark(url: 'https://a.example/', title: 'beta', createdAt: DateTime.utc(2021)));
       marks

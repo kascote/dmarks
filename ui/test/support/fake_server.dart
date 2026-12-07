@@ -69,6 +69,7 @@ final class FakeServer {
     ('GET', ['tags']) => [for (final t in _tags()) t.toJson()],
     ('PATCH', ['tags', final name]) => _renameTag(name, (body! as Map)['name'] as String),
     ('DELETE', ['tags', final name]) => _deleteTag(name),
+    ('POST', ['bookmarks']) => _add(NewBookmark.fromJson(body)).toJson(),
     ('GET', ['bookmarks']) => _query(BookmarkQuery.fromParams(uri.queryParametersAll)).toJson((b) => b.toJson()),
     ('GET', ['bookmarks', final id]) => _get(id).toJson(),
     ('PATCH', ['bookmarks', final id]) => _patch(_get(id), BookmarkPatch.fromJson(body)).toJson(),
@@ -88,6 +89,24 @@ final class FakeServer {
   static final _now = DateTime.utc(2026, 1, 2);
 
   Bookmark _get(String id) => _marks[BookmarkId(int.parse(id))] ?? (throw BookmarkNotFound(BookmarkId(int.parse(id))));
+
+  Bookmark _add(NewBookmark draft) {
+    final url = canonicalUrl(draft.url);
+    final other = _marks.values.where((o) => o.url == url).firstOrNull;
+    if (other != null) throw BookmarkExists(other.id, url, deleted: other.isDeleted);
+    final id = BookmarkId(_nextId++);
+    return _marks[id] = Bookmark(
+      id: id,
+      url: url,
+      title: draft.title.trim(),
+      description: draft.description.trim(),
+      tags: normalizeTags(draft.tags)..sort(),
+      toRead: draft.toRead,
+      favorite: draft.favorite,
+      createdAt: _now,
+      updatedAt: _now,
+    );
+  }
 
   Bookmark _patch(Bookmark b, BookmarkPatch p) {
     final url = p.url == null ? b.url : canonicalUrl(p.url!);
@@ -139,6 +158,7 @@ final class FakeServer {
     };
     final haystack = [b.title, b.url, b.description, ...b.tags].join(' ').toLowerCase();
     return stateOk &&
+        (q.url == null || b.url == canonicalUrl(q.url!)) &&
         (q.toRead == null || b.toRead == q.toRead) &&
         (q.favorite == null || b.favorite == q.favorite) &&
         (q.invalid == null || b.isInvalid == q.invalid) &&

@@ -104,6 +104,7 @@ kbd { font: var(--text-2xs) var(--font-mono); padding: 0 .3rem; border: 1px soli
 .views a:hover { background: var(--hover); color: var(--fg); }
 .views a[aria-current="page"] { background: var(--select); color: var(--fg); font-weight: var(--weight-bold); }
 .views a[data-view="tags"] { margin-top: .75rem; }
+.views a[data-view="bookmarklet"] { margin-top: .75rem; }
 .views .n { font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 
 /* List */
@@ -180,11 +181,11 @@ dialog h2 { margin: 0 0 1rem; font-size: var(--text-lg); }
 dialog p { margin: 0 0 1rem; color: var(--muted); }
 .field { display: block; margin-bottom: .8rem; }
 .field .label { display: block; font-size: var(--text-xs); color: var(--muted); margin-bottom: .25rem; }
-dialog input, dialog textarea {
+dialog input, dialog textarea, .add .field > input, .add textarea {
   width: 100%; font: inherit; padding: .45rem .6rem; border-radius: var(--radius-sm); border: 1px solid var(--line);
   background: var(--bg); color: var(--fg);
 }
-dialog textarea { resize: vertical; }
+dialog textarea, .add textarea { resize: vertical; }
 .tag-editor { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; padding: .3rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); }
 .tag-editor .chips { display: contents; }
 .tag-editor input { flex: 1; min-width: 8rem; border: 0; padding: .2rem; background: none; outline: none; }
@@ -194,6 +195,32 @@ dialog textarea { resize: vertical; }
 .buttons .primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 .buttons .primary.danger { background: var(--danger); border-color: var(--danger); color: var(--danger-fg); }
 .buttons button:disabled { opacity: .6; cursor: default; }
+
+/* Add page: the bookmarklet's popup */
+body.popup { min-height: 0; }
+.add { width: 100%; max-width: var(--dialog-width); margin: 0 auto; padding: 1.25rem; }
+.add h1 { margin: 0 0 1rem; font-size: var(--text-lg); }
+.add .note { margin: -.75rem 0 1rem; font-size: var(--text-sm); color: var(--muted); }
+.add .busy form { opacity: .7; }
+.flags { display: flex; gap: 1.25rem; margin-bottom: .8rem; }
+.check-field { display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; }
+.check-field input { accent-color: var(--accent); margin: 0; }
+.add .done { color: var(--muted); }
+.add .done a { color: var(--accent); }
+
+/* Bookmarklet view */
+.bookmarklet-page { max-width: 44rem; line-height: 1.5; }
+.bookmarklet-page h2 { margin: .25rem 0 .5rem; font-size: var(--text-lg); }
+.bookmarklet-page h3 { margin: 1.5rem 0 .25rem; font-size: var(--text); }
+.bookmarklet-page ul { margin: 0; padding-left: 1.2rem; }
+.bookmarklet-page code { font: var(--text-sm) var(--font-mono); }
+.bookmarklets { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; margin: 1rem 0 .5rem; }
+.bookmarklets p { margin: .4rem 0 0; font-size: var(--text-sm); color: var(--muted); }
+a.bookmarklet {
+  display: inline-block; padding: .4rem .9rem; border-radius: var(--radius); background: var(--accent); color: var(--accent-fg);
+  font-weight: var(--weight-bold); text-decoration: none; cursor: grab;
+}
+.bookmarklet-page .hint { margin: 0; min-height: 1.5em; font-size: var(--text-sm); color: var(--accent); }
 
 /* Toast */
 .toast {

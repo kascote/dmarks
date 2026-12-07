@@ -210,4 +210,12 @@ void main() {
     expect(state.items.value, isEmpty);
     expect(state.loading.value, isFalse);
   });
+
+  test('typing on the bookmarklet page goes to All', () async {
+    make([mark(1, title: 'dart')]).start(const Route(view: View.bookmarklet));
+    await pumpQueue();
+    expect(server.log, isNot(contains(startsWith('GET /api/bookmarks'))));
+    state.type('dart');
+    expect(state.route.value.view, View.all);
+  });
 }

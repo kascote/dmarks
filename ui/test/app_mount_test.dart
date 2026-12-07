@@ -21,6 +21,7 @@ void main() {
         el('nav', id: 'views'),
         el('section', id: 'bookmarks'),
         el('section', id: 'tags'),
+        el('section', id: 'bookmarklet'),
         el('footer', id: 'keys'),
         el('div', id: 'toast'),
       ],
@@ -50,6 +51,23 @@ void main() {
     state.type('dart x');
     expect(window.location.search, '?q=dart+x');
     expect(window.history.length, length + 1, reason: 'typing replaces it');
+    dispose();
+  });
+
+  test('the bookmarklet view shows bookmarklets for this server, and hides the list', () async {
+    window.history.replaceState(null, '', '?view=bookmarklet');
+    final state = AppState(Api(FakeServer([mark(1)]).send));
+    final dispose = mountApp(state);
+    await pumpQueue();
+    expect($<HTMLElement>('#bookmarks').hidden, isTrue);
+    expect($<HTMLElement>('#bookmarklet').hidden, isFalse);
+    final links = $$<HTMLAnchorElement>('#bookmarklet a.bookmarklet');
+    expect(links, hasLength(2));
+    expect(links.first.getAttribute('href'), bookmarklet(window.location.origin));
+    expect(links.last.getAttribute('href'), contains('later=1'));
+
+    links.first.click();
+    expect($<HTMLElement>('#bookmarklet .hint').textContent, contains('Drag'));
     dispose();
   });
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the web UI into build/ui/: the static files of ui/web/ plus
-# main.dart.js compiled with dart compile js. That directory is what
+# Builds the web UI into build/ui/: the static files of ui/web/ plus each
+# page's script, compiled with dart compile js: ui/web/<page>.dart becomes
+# <page>.dart.js (main for index.html, add for add.html). That directory is what
 # tool/embed.dart embeds and what `dmarks serve --web-dir build/ui` serves.
 #
 #   tool/build_ui.sh [--release]
@@ -20,6 +21,9 @@ esac
 rm -rf "$out"
 mkdir -p "$out"
 (cd "$root/ui/web" && find . -type f ! -name '*.dart' ! -name '.*' -exec cp {} "$out/{}" \;)
-dart compile js "${opts[@]}" -o "$out/main.dart.js" "$root/ui/web/main.dart" >/dev/null
-rm -f "$out/main.dart.js.deps"
+for entry in "$root"/ui/web/*.dart; do
+  name="$(basename "$entry")"
+  dart compile js "${opts[@]}" -o "$out/$name.js" "$entry" >/dev/null
+  rm -f "$out/$name.js.deps"
+done
 echo "UI built into build/ui/ (${opts[*]})"

@@ -18,8 +18,8 @@ Update this table as work lands; it is the first thing to read when resuming.
 | 2 Import | done (local) | `dmarks import`; parsers in `lib/src/import/`, merge rules in `Bookmarks.import` |
 | 3 CLI parity | done (local) | `add` `list` `show` `update` `delete` `restore` `purge` `tags` `validate` `backup`; fetch in `lib/src/fetch/` on `dart:io` `HttpClient` (not `package:http`); check rules in `lib/src/core/check.dart`, runs in `validator.dart` |
 | 4 Server and API | done (local) | Routes in `lib/src/server/api.dart` (table in its doc comment); guard in `guard.dart`; query params, request bodies, `Stats`, `ApiError` in `packages/model`; `service` in `lib/src/service/launchd.dart` (label `local.dmarks`); every file location resolved in `lib/src/paths.dart` |
-| 5 Admin UI | done (local, uncommitted) | State, API client, route and formatting in pure Dart (`ui/lib/src/{state,api,route,format,edit}.dart`, VM tests); views in `list_view` `editor` `tags_view` `shell` `keys` `app` (Chrome tests, fake server in `ui/test/support/`). `displayUrl`/`punycodeDecode` added to `packages/model`. Refinements Q5.1, Q5.6–Q5.8, Q5.10 at their starting points; Q5.1 relevance sort not done |
-| 6 Bookmarklet | — | |
+| 5 Admin UI | done (local) | State, API client, route and formatting in pure Dart (`ui/lib/src/{state,api,route,format,edit}.dart`, VM tests); views in `list_view` `editor` `tags_view` `shell` `keys` `app` (Chrome tests, fake server in `ui/test/support/`). `displayUrl`/`punycodeDecode` added to `packages/model`. Refinements Q5.1, Q5.6–Q5.8, Q5.10 at their starting points; Q5.1 relevance sort not done |
+| 6 Bookmarklet | done (local) | `/add` popup = second entry point (`ui/web/add.{html,dart}`; logic in `ui/lib/src/add.dart`, view in `add_view.dart`); the static handler serves an extensionless path from its `.html`. Bookmarklet code in `bookmarklet.dart`, page as `?view=bookmarklet`. Tag input extracted from the editor into `tag_field.dart`. `BookmarkQuery.url` (D51). Review on strict-CSP sites still to do |
 
 ### Open questions
 
@@ -381,6 +381,8 @@ Goal: save the current page from any browser in one click.
 
 - **Q6.1 Server not running** — decided → D12 (the launchd service keeps it
   running).
+- **Q6.2 One-click "read later"** — decided → D50.
+- **Q6.3 Finding an existing URL** — decided → D51.
 
 ## Open questions: cross-cutting
 
@@ -638,3 +640,12 @@ Goal: save the current page from any browser in one click.
     in VM tests; DOM behaviour in Chrome tests (`dart test -p chrome`, as
     regx does). The API is covered by the server's Dart tests. Chrome is
     needed to run the full suite.
+50. **Read later (Q6.2):** `/add` never saves on load: any website can open
+    it in a popup, so a URL flag that saved would let a site add bookmarks.
+    The read-later bookmarklet opens the same form with to-read checked and
+    Save focused: one Enter saves and closes. No token or other new state.
+51. **URL lookup (Q6.3):** `BookmarkQuery.url` (`?url=` on `GET
+    /api/bookmarks`): an exact match on `canonicalUrl(url)`, combined with
+    the other filters; a URL that is not http(s) is a 400. The popup asks
+    with `state=all`, so a bookmark in the trash is found and restored on
+    save.

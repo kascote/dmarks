@@ -59,6 +59,15 @@ class Api {
 
   Future<Bookmark> bookmark(BookmarkId id) => _bookmark('GET', _path(id));
 
+  /// The bookmark with [url] (in any form `canonicalUrl` accepts), in the
+  /// trash too; `null` when there is none.
+  Future<Bookmark?> findByUrl(String url) async =>
+      (await bookmarks(BookmarkQuery(url: url, state: BookmarkState.all, limit: 1))).items.firstOrNull;
+
+  /// Throws an [ApiException] with status 409, naming the bookmark, when
+  /// the URL is already there.
+  Future<Bookmark> add(NewBookmark draft) => _bookmark('POST', '/api/bookmarks', draft.toJson());
+
   Future<Bookmark> update(BookmarkId id, BookmarkPatch patch) => _bookmark('PATCH', _path(id), patch.toJson());
 
   /// Moves the bookmark to the trash.

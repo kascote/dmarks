@@ -5,8 +5,12 @@
 /// it is tested on the VM; the views are tested in Chrome.
 library;
 
+export 'src/add.dart' show AddForm, AddPhase, AddRequest, AddState, mergeForm;
+export 'src/add_view.dart' show mountAdd;
 export 'src/api.dart' show Api, ApiException, ApiRequest, Cancelled, Reply, Send;
 export 'src/app.dart' show mountApp, mountStatus;
+export 'src/bookmarklet.dart' show bookmarklet, maxSelection;
+export 'src/bookmarklet_view.dart' show mountBookmarklet;
 export 'src/edit.dart' show Edit;
 export 'src/editor.dart' show Editor;
 export 'src/format.dart' show describeCheck, describeShown, displayTitle, formatCount, formatDate, matchingTags;
@@ -18,4 +22,5 @@ export 'src/prompt.dart' show Prompt;
 export 'src/route.dart' show Route, View;
 export 'src/shell.dart' show mountNav, mountToast;
 export 'src/state.dart' show AppState, Notice;
+export 'src/tag_field.dart' show TagField;
 export 'src/tags_view.dart' show mountTags;

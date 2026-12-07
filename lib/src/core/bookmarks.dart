@@ -246,7 +246,8 @@ final class Bookmarks {
   }
 
   /// Throws [InvalidQuery] for a limit outside 1–500 or a negative offset,
-  /// [InvalidTag] for a tag filter that is not a valid name.
+  /// [InvalidTag] for a tag filter that is not a valid name, and the URL
+  /// errors of [add] for a URL filter.
   Page<Bookmark> query(BookmarkQuery query) {
     if (query.limit < 1 || query.limit > BookmarkQuery.maxLimit) {
       throw const InvalidQuery('limit must be from 1 to ${BookmarkQuery.maxLimit}');
@@ -255,6 +256,7 @@ final class Bookmarks {
     return _store.query(
       BookmarkQuery(
         text: query.text,
+        url: query.url == null ? null : canonicalUrl(query.url!),
         tags: normalizeTags(query.tags),
         tagMatch: query.tagMatch,
         state: query.state,

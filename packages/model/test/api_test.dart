@@ -15,6 +15,7 @@ void main() {
     test('round-trip every field', () {
       const q = BookmarkQuery(
         text: 'dart web',
+        url: 'https://example.com/a?b=1&c=2',
         tags: ['a', 'b c'],
         tagMatch: TagMatch.all,
         state: BookmarkState.deleted,
@@ -32,6 +33,7 @@ void main() {
       expect(back.tagMatch, TagMatch.all);
       expect(back.invalid, isFalse);
       expect(back.offset, 20);
+      expect(back.url, 'https://example.com/a?b=1&c=2');
     });
 
     test('reads what a URL gives', () {

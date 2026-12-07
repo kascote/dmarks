@@ -21,6 +21,17 @@ void main() {
       expect((back.text, back.tag, back.view), (r.text, r.tag, r.view));
     });
 
+    test('the bookmarklet page is a view that lists no bookmarks', () {
+      expect(Route.parse('?view=bookmarklet').view, View.bookmarklet);
+      expect(
+        [
+          for (final v in View.values)
+            if (!v.listsBookmarks) v,
+        ],
+        [View.tags, View.bookmarklet],
+      );
+    });
+
     test('copyWith can clear the tag', () {
       const r = Route(text: 'x', tag: 'dev');
       expect(r.copyWith(tag: () => null).tag, isNull);
@@ -52,6 +63,6 @@ void main() {
 
   test('View counts come from the stats', () {
     const stats = Stats(active: 10, toRead: 2, favorites: 3, invalid: 1, trash: 4);
-    expect([for (final v in View.values) v.count(stats)], [10, 2, 3, 1, 4, null]);
+    expect([for (final v in View.values) v.count(stats)], [10, 2, 3, 1, 4, null, null]);
   });
 }

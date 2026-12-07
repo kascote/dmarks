@@ -1,10 +1,15 @@
 import 'package:model/model.dart';
 
 /// The `WHERE` and `ORDER BY` of a bookmark query, over `bookmarks b`, with
-/// its arguments. Tag names must already be normalized.
+/// its arguments. The URL must already be canonical and tag names
+/// normalized.
 final class QuerySql {
   new(BookmarkQuery query) : orderBy = _orderBy[query.sort]! {
     _state(query.state);
+    if (query.url case final url?) {
+      _conditions.add('b.url = ?');
+      args.add(url);
+    }
     _flag('b.invalid_at IS NOT NULL', query.invalid);
     _flag('b.to_read = 1', query.toRead);
     _flag('b.favorite = 1', query.favorite);

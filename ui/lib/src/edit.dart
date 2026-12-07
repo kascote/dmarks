@@ -7,13 +7,16 @@ import 'api.dart';
 final class Edit {
   /// Compares [original] with the form's values. Text is trimmed; [tags]
   /// are normalized (throws [InvalidTag]). The URL is compared as typed:
-  /// the server canonicalizes it.
+  /// the server canonicalizes it. A `null` [toRead] or [favorite] leaves
+  /// that flag alone.
   factory between(
     Bookmark original, {
     required String url,
     required String title,
     required String description,
     required Iterable<String> tags,
+    bool? toRead,
+    bool? favorite,
   }) {
     final names = normalizeTags(tags);
     final u = url.trim();
@@ -21,9 +24,11 @@ final class Edit {
     final d = description.trim();
     return Edit._(
       BookmarkPatch(
-        url: u == original.url ? null : u,
-        title: t == original.title ? null : t,
-        description: d == original.description ? null : d,
+        url: _changed(u, original.url),
+        title: _changed(t, original.title),
+        description: _changed(d, original.description),
+        toRead: _changed(toRead, original.toRead),
+        favorite: _changed(favorite, original.favorite),
       ),
       added: [
         for (final n in names)
@@ -57,3 +62,6 @@ final class Edit {
     return result;
   }
 }
+
+/// [value] when it differs from [original], else `null` (no change).
+T? _changed<T extends Object>(T? value, T original) => value == original ? null : value;

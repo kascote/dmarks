@@ -24,6 +24,7 @@ final _whitespace = RegExp(r'\s+');
 final class BookmarkQuery {
   const new({
     this.text = '',
+    this.url,
     this.tags = const [],
     this.tagMatch = TagMatch.any,
     this.state = BookmarkState.active,
@@ -36,7 +37,7 @@ final class BookmarkQuery {
   });
 
   /// The query a URL's query parameters describe (as [toParams] writes
-  /// them): `q`, `tag` (repeated), `tagMatch`, `state`, `invalid`, `toRead`,
+  /// them): `q`, `url`, `tag` (repeated), `tagMatch`, `state`, `invalid`, `toRead`,
   /// `favorite` (`true` or `false`), `sort`, `limit`, `offset`. Absent
   /// parameters take their defaults.
   ///
@@ -55,6 +56,7 @@ final class BookmarkQuery {
 
     return BookmarkQuery(
       text: one('q') ?? '',
+      url: one('url'),
       tags: params['tag'] ?? const [],
       tagMatch: _enum(TagMatch.values, 'tagMatch', one('tagMatch')) ?? TagMatch.any,
       state: _enum(BookmarkState.values, 'state', one('state')) ?? BookmarkState.active,
@@ -72,6 +74,7 @@ final class BookmarkQuery {
 
   static const _paramNames = {
     'q',
+    'url',
     'tag',
     'tagMatch',
     'state',
@@ -86,6 +89,10 @@ final class BookmarkQuery {
   /// Words, separated by whitespace; each one must appear (case-insensitive)
   /// in the title, URL, description or a tag name.
   final String text;
+
+  /// Only the bookmark with this URL, in any form `canonicalUrl` accepts:
+  /// how a page finds out whether it is bookmarked already.
+  final String? url;
   final List<String> tags;
   final TagMatch tagMatch;
   final BookmarkState state;
@@ -104,6 +111,7 @@ final class BookmarkQuery {
   /// defaults only; [BookmarkQuery.fromParams] reads them back.
   Map<String, List<String>> toParams() => {
     if (text.trim().isNotEmpty) 'q': [text],
+    if (url != null) 'url': [url!],
     if (tags.isNotEmpty) 'tag': tags,
     if (tagMatch != TagMatch.any) 'tagMatch': [tagMatch.name],
     if (state != BookmarkState.active) 'state': [state.name],

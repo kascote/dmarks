@@ -23,6 +23,21 @@ void main() {
     expect(e.removed, isEmpty);
   });
 
+  test('flags go in the patch only when given and changed', () {
+    Edit flags({bool? toRead, bool? favorite}) => Edit.between(
+      original,
+      url: original.url,
+      title: 'Old',
+      description: 'D',
+      tags: original.tags,
+      toRead: toRead,
+      favorite: favorite,
+    );
+    expect(flags(toRead: false, favorite: false).isEmpty, isTrue);
+    expect(flags(toRead: true).patch.toJson(), {'toRead': true});
+    expect(flags(favorite: true).patch.toJson(), {'favorite': true});
+  });
+
   test('tags are normalized and diffed', () {
     final e = edit(tags: ['B', ' New  Tag ', 'new tag']);
     expect(e.added, ['new tag']);

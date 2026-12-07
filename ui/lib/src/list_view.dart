@@ -70,7 +70,7 @@ String _emptyView(View view) => switch (view) {
   View.favorites => 'No favorites yet.',
   View.invalid => 'No dead links.',
   View.trash => 'The trash is empty.',
-  View.tags => '',
+  View.tags || View.bookmarklet => '',
 };
 
 void _renderFilter(HTMLElement filter, String? tag) => replaceChildren(filter, [

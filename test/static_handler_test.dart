@@ -9,6 +9,7 @@ import 'package:test/test.dart';
 class _FakeAssets implements AssetSource {
   final files = {
     '/index.html': Asset('text/html; charset=utf-8', 'e1', Uint8List.fromList(utf8.encode('<title>dmarks</title>'))),
+    '/add.html': Asset('text/html; charset=utf-8', 'e3', Uint8List.fromList(utf8.encode('<title>add</title>'))),
     '/style.css': Asset('text/css; charset=utf-8', 'e2', Uint8List.fromList(utf8.encode('body {}'))),
   };
 
@@ -32,6 +33,16 @@ void main() {
     expect(res.headers['etag'], '"e1"');
     expect(res.headers['cache-control'], 'no-cache');
     expect(await res.readAsString(), contains('<title>dmarks</title>'));
+  });
+
+  test('a path without an extension serves its .html page', () async {
+    final res = await send('GET', '/add?url=https%3A%2F%2Fa.example%2F');
+    expect(res.statusCode, 200);
+    expect(res.headers['etag'], '"e3"');
+    expect(await res.readAsString(), contains('<title>add</title>'));
+    expect((await send('GET', '/add.html')).statusCode, 200);
+    expect((await send('GET', '/style')).statusCode, 404);
+    expect((await send('GET', '/add.css')).statusCode, 404);
   });
 
   test('a matching If-None-Match gives 304', () async {

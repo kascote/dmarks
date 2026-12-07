@@ -134,12 +134,16 @@ void main() {
       expect(await urls('tag=x&sort=title'), ['https://a.example/', 'https://c.example/dart']);
       expect(await urls('toRead=true'), ['https://a.example/']);
       expect(await urls('q=dart'), ['https://c.example/dart']);
+      expect(await urls('url=${Uri.encodeQueryComponent('HTTPS://C.example/dart?utm_source=x')}'), [
+        'https://c.example/dart',
+      ]);
       final page = await ok(send('GET', '/api/bookmarks?limit=1&offset=1'));
       expect(((page['items']! as List).length, page['total']), (1, 3));
 
       await fails(send('GET', '/api/bookmarks?limit=0'), 400);
       await fails(send('GET', '/api/bookmarks?colour=red'), 400);
       await fails(send('GET', '/api/bookmarks?tag=a,b'), 400);
+      await fails(send('GET', '/api/bookmarks?url=about:blank'), 400);
     });
 
     test('adding a URL that exists is a 409 naming that bookmark', () async {

@@ -4,6 +4,7 @@ import 'package:domkit/domkit.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
+import 'bookmarklet_view.dart';
 import 'editor.dart';
 import 'info.dart';
 import 'keys.dart';
@@ -24,6 +25,7 @@ Dispose mountApp(AppState state) {
   final search = $<HTMLInputElement>('#search');
   final bookmarks = $<HTMLElement>('#bookmarks');
   final tags = $<HTMLElement>('#tags');
+  final bookmarklet = $<HTMLElement>('#bookmarklet');
   final prompt = Prompt(document.body!);
   final editor = Editor(document.body!, state);
   bool modal() => editor.isOpen || prompt.isOpen;
@@ -35,10 +37,21 @@ Dispose mountApp(AppState state) {
     ..add(mountNav($<HTMLElement>('#views'), state))
     ..add(mountList(bookmarks, state, onEdit: editor.open))
     ..add(mountTags(tags, state, prompt))
+    ..add(mountBookmarklet(bookmarklet, window.location.origin))
     ..add(mountToast($<HTMLElement>('#toast'), state))
     ..add(mountKeyHints($<HTMLElement>('#keys')))
     ..add(bindKeys(state, search: search, open: openBookmark, edit: editor.open, modal: modal))
-    ..add(effect(() => _showView(state.route.value.view, bookmarks: bookmarks, tags: tags, search: search)))
+    ..add(
+      effect(
+        () => _showView(
+          state.route.value.view,
+          bookmarks: bookmarks,
+          tags: tags,
+          bookmarklet: bookmarklet,
+          search: search,
+        ),
+      ),
+    )
     ..add(effect(() => _syncSearch(search, state.route.value.text)))
     ..add(_syncUrl(state))
     ..add(on(window, 'popstate', (_) => state.go(Route.parse(window.location.search))))
@@ -87,10 +100,12 @@ void _showView(
   View view, {
   required HTMLElement bookmarks,
   required HTMLElement tags,
+  required HTMLElement bookmarklet,
   required HTMLInputElement search,
 }) {
-  setBoolAttr(bookmarks, 'hidden', view == View.tags);
+  setBoolAttr(bookmarks, 'hidden', !view.listsBookmarks);
   setBoolAttr(tags, 'hidden', view != View.tags);
+  setBoolAttr(bookmarklet, 'hidden', view != View.bookmarklet);
   search.placeholder = view == View.tags ? 'Filter tags' : 'Search bookmarks';
 }
 

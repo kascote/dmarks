@@ -80,10 +80,12 @@ class AppState {
     refreshCounts();
   }
 
-  /// Changes the search text; the list follows once typing pauses.
+  /// Changes the search text; the list follows once typing pauses. On the
+  /// bookmarklet page, which has nothing to search, it goes to All.
   void type(String text) {
-    if (text == route.peek().text) return;
-    route.value = route.peek().copyWith(text: text);
+    final r = route.peek();
+    if (text == r.text) return;
+    route.value = r.copyWith(text: text, view: r.view == View.bookmarklet ? View.all : null);
     _typing?.cancel();
     _typing = Timer(debounce, () => unawaited(_load(append: false)));
   }
@@ -193,7 +195,7 @@ class AppState {
     final cancel = _cancel = Completer<void>();
     final generation = ++_generation;
     final r = route.peek();
-    if (r.view == View.tags) return _settle(items: const [], total: 0);
+    if (!r.view.listsBookmarks) return _settle(items: const [], total: 0);
 
     loading.value = true;
     try {

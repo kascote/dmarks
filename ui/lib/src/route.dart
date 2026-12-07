@@ -1,30 +1,35 @@
 import 'package:model/model.dart';
 
-/// The page's views. Each but [tags] is a list of bookmarks; [param] is its
-/// name in the page URL (`?view=`).
+/// The page's views. Each but [tags] and [bookmarklet] is a list of
+/// bookmarks ([listsBookmarks]); [param] is its name in the page URL
+/// (`?view=`).
 enum View {
   all('', 'All'),
   toRead('toread', 'To read'),
   favorites('favorites', 'Favorites'),
   invalid('invalid', 'Invalid'),
   trash('trash', 'Trash'),
-  tags('tags', 'Tags');
+  tags('tags', 'Tags'),
+  bookmarklet('bookmarklet', 'Bookmarklet');
 
   new(this.param, this.label);
 
   final String param;
   final String label;
 
+  bool get listsBookmarks => this != tags && this != bookmarklet;
+
   static View parse(String? param) => values.firstWhere((v) => v.param == (param ?? ''), orElse: () => all);
 
-  /// How many bookmarks the view holds, per [stats]; `null` for [tags].
+  /// How many bookmarks the view holds, per [stats]; `null` for a view
+  /// that is not a list.
   int? count(Stats stats) => switch (this) {
     all => stats.active,
     toRead => stats.toRead,
     favorites => stats.favorites,
     invalid => stats.invalid,
     trash => stats.trash,
-    tags => null,
+    tags || bookmarklet => null,
   };
 }
 
