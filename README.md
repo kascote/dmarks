@@ -56,8 +56,10 @@ The UI is for finding and opening bookmarks first:
   a tag; the best matches come first (title, then tags, then URL and
   description).
 - Views: all, to read, favorites, invalid (found dead by `validate`) and
-  trash. Narrow any of them to a tag. The page URL holds the search, the tag
-  and the view, so a view can be bookmarked and Back works.
+  trash. Narrow any of them to a tag from the sidebar. The list shows the
+  first 50; a search or a tag narrows it, there is no paging. The page URL
+  holds the search, the tag and the view, so a view can be bookmarked and
+  Back works.
 - Keyboard: `/` search, `↑`/`↓` or `j`/`k` move, `Enter` or `o` open, `e`
   edit, `f` favorite, `t` to read, `d` delete, `r` restore (in the trash),
   `Esc` clear, `?` lists them all. They work wherever focus is, except

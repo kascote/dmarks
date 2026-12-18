@@ -19,14 +19,7 @@ Dispose mountTags(Element root, AppState state, Prompt prompt) {
   final list = el<HTMLElement>('ul', classes: ['tag-list'], attrs: {'aria-label': 'Tags'});
   final empty = el<HTMLElement>('p', classes: ['empty']);
   replaceChildren(root, [
-    el(
-      'div',
-      classes: ['bar'],
-      children: [
-        el('span', classes: ['filter']),
-        count,
-      ],
-    ),
+    el('div', classes: ['bar'], children: [count]),
     list,
     empty,
   ]);

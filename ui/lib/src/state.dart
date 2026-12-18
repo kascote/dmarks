@@ -25,9 +25,10 @@ final class Notice {
 /// make. No DOM here: the views bind to these signals and call these
 /// methods.
 ///
-/// The list is one query to the server per [route]: typing waits for
-/// [debounce] of quiet, a newer request cancels the one in flight, and
-/// [loadMore] appends the next [pageSize] bookmarks.
+/// The list is one query to the server per [route], for its first
+/// [pageSize] bookmarks: there is no paging, a search or a tag narrows it.
+/// Typing waits for [debounce] of quiet, and a newer request cancels the
+/// one in flight.
 class AppState {
   new(
     this.api, {
@@ -43,7 +44,7 @@ class AppState {
 
   final Signal<Route> route = Signal(const Route());
 
-  /// The bookmarks loaded so far for [route], and how many match in all.
+  /// The first bookmarks of [route], and how many match in all.
   final items = Signal<List<Bookmark>>(const []);
   final Signal<int> total = Signal(0);
   final Signal<bool> loading = Signal(false);
@@ -61,6 +62,7 @@ class AppState {
 
   final notice = Signal<Notice?>(null);
 
+  /// Whether more bookmarks match than [items] holds.
   late final ReadonlySignal<bool> hasMore = computed(() => items.value.length < total.value);
 
   late final ReadonlySignal<Bookmark?> current = computed(() {
@@ -73,6 +75,9 @@ class AppState {
   Timer? _noticeTimer;
   Completer<void>? _cancel;
   int _generation = 0;
+
+  /// The route [items] were loaded for, as its URL query.
+  String? _shown;
 
   /// Shows [start] and loads the counts and the tags.
   void start(Route start) {
@@ -87,30 +92,26 @@ class AppState {
     if (text == r.text) return;
     route.value = r.copyWith(text: text, view: r.view == View.bookmarklet ? View.all : null);
     _typing?.cancel();
-    _typing = Timer(debounce, () => unawaited(_load(append: false)));
+    _typing = Timer(debounce, () => unawaited(_load()));
   }
 
   /// Shows [next] now.
   void go(Route next) {
     _typing?.cancel();
     route.value = next;
-    unawaited(_load(append: false));
+    unawaited(_load());
   }
 
   /// Narrows the list to [tag] (or widens it again with `null`), in the
-  /// current view, or in all bookmarks when on the tags view.
+  /// current view, or in all bookmarks from a page that is not a list.
   void filterByTag(String? tag) {
     final r = route.peek();
-    go(r.copyWith(tag: () => tag, view: r.view == View.tags ? View.all : null));
+    go(r.copyWith(tag: () => tag, view: r.view.listsBookmarks ? null : View.all));
   }
 
-  /// Loads the list for the current route again from the start.
-  Future<void> reload() => _load(append: false);
-
-  Future<void> loadMore() async {
-    if (loading.peek() || !hasMore.peek()) return;
-    await _load(append: true);
-  }
+  /// Loads the list for the current route again. The selected bookmark
+  /// stays selected.
+  Future<void> reload() => _load();
 
   /// Moves the selection by [delta], staying within the list.
   void move(int delta) {
@@ -189,41 +190,51 @@ class AppState {
     _cancel?.complete();
   }
 
-  Future<void> _load({required bool append}) async {
+  Future<void> _load() async {
     _typing?.cancel();
     _cancel?.complete();
     final cancel = _cancel = Completer<void>();
     final generation = ++_generation;
     final r = route.peek();
-    if (!r.view.listsBookmarks) return _settle(items: const [], total: 0);
+    if (!r.view.listsBookmarks) return _settle(r, const [], 0);
 
     loading.value = true;
     try {
-      final offset = append ? items.peek().length : 0;
-      final page = await api.bookmarks(
-        r.query(limit: pageSize, offset: offset),
-        cancel: cancel.future,
-      );
-      if (generation != _generation) return;
-      _settle(items: append ? [...items.peek(), ...page.items] : page.items, total: page.total);
-      if (!append) selected.value = page.items.isEmpty ? -1 : 0;
+      final page = await api.bookmarks(r.query(limit: pageSize), cancel: cancel.future);
+      if (generation == _generation) _settle(r, page.items, page.total);
     } on Cancelled {
       return;
     } on ApiException catch (e) {
-      if (generation == _generation) {
-        batch(() {
-          loadError.value = e.message;
-          loading.value = false;
-        });
-        _cancel = null;
-      }
+      if (generation == _generation) _fail(e.message);
     }
   }
 
-  void _settle({required List<Bookmark> items, required int total}) => batch(() {
-    this.items.value = items;
-    this.total.value = total;
-    loadError.value = null;
+  void _settle(Route r, List<Bookmark> items, int total) {
+    final again = r.toSearch() == _shown;
+    _shown = r.toSearch();
+    batch(() {
+      selected.value = _selectionIn(items, again: again);
+      this.items.value = items;
+      this.total.value = total;
+      loadError.value = null;
+      loading.value = false;
+      _cancel = null;
+    });
+  }
+
+  /// Where the selection goes in freshly loaded [items]: a load of the route
+  /// already on screen ([again]) keeps the selected bookmark, wherever it
+  /// moved, or failing that the place; any other starts at the top.
+  int _selectionIn(List<Bookmark> items, {required bool again}) {
+    if (items.isEmpty) return -1;
+    if (!again) return 0;
+    final id = current.peek()?.id;
+    final at = id == null ? -1 : items.indexWhere((b) => b.id == id);
+    return at >= 0 ? at : selected.peek().clamp(0, items.length - 1);
+  }
+
+  void _fail(String message) => batch(() {
+    loadError.value = message;
     loading.value = false;
     _cancel = null;
   });

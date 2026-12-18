@@ -1,4 +1,5 @@
 import 'package:dmarks_ui/src/format.dart';
+import 'package:dmarks_ui/src/route.dart';
 import 'package:model/model.dart';
 import 'package:test/test.dart';
 
@@ -9,11 +10,30 @@ void main() {
     expect([0, 12, 999, 1000, 1234567, -4200].map(formatCount), ['0', '12', '999', '1,000', '1,234,567', '-4,200']);
   });
 
-  test('describeShown', () {
-    expect(describeShown(0, 0), 'No bookmarks');
-    expect(describeShown(1, 1), '1 bookmark');
-    expect(describeShown(3, 3), '3 bookmarks');
-    expect(describeShown(50, 1234), '50 of 1,234');
+  test('describeCount says how many and in what order', () {
+    expect(describeCount(const Route(), 0), '');
+    expect(describeCount(const Route(), 1), '1 bookmark, newest first');
+    expect(describeCount(const Route(tag: 'dev'), 1234), '1,234 bookmarks, newest first');
+    expect(describeCount(const Route(text: 'dart'), 1), '1 match, best first');
+    expect(describeCount(const Route(text: 'dart'), 3), '3 matches, best first');
+    expect(describeCount(const Route(view: View.trash), 2), '2 bookmarks, last deleted first');
+  });
+
+  test('describeCut says the list is cut short, and how to narrow it', () {
+    expect(describeCut(const Route(), 50, 1284), 'The newest 50 of 1,284. Search or pick a tag to narrow it.');
+    expect(describeCut(const Route(tag: 'dev'), 50, 60), 'The newest 50 of 60. Search to narrow it.');
+    expect(
+      describeCut(const Route(text: 'a'), 50, 312),
+      'The best 50 of 312 matches. Add words or pick a tag to narrow it.',
+    );
+    expect(
+      describeCut(const Route(text: 'a', tag: 'dev'), 50, 51),
+      'The best 50 of 51 matches. Add words to narrow it.',
+    );
+    expect(
+      describeCut(const Route(view: View.trash), 50, 80),
+      'The last 50 deleted of 80. Search or pick a tag to narrow it.',
+    );
   });
 
   test('formatDate leaves out the current year', () {

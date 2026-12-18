@@ -57,10 +57,7 @@ Dispose bindKeys(
     if (state.current.peek() case final b?) run(b);
   }
 
-  void down() {
-    if (state.selected.peek() >= state.items.peek().length - 1) unawaited(state.loadMore());
-    state.move(1);
-  }
+  void down() => state.move(1);
 
   key('/', () {
     search

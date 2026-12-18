@@ -13,6 +13,7 @@ import 'list_view.dart';
 import 'prompt.dart';
 import 'route.dart';
 import 'shell.dart';
+import 'sidebar.dart';
 import 'state.dart';
 import 'tags_view.dart';
 
@@ -36,7 +37,7 @@ Dispose mountApp(AppState state) {
     ..add(editor.dispose)
     ..add(help.dispose)
     ..add(mountStatus($<HTMLElement>('#status'), state.api.info))
-    ..add(mountNav($<HTMLElement>('#views'), state))
+    ..add(mountSidebar($<HTMLElement>('#side'), state))
     ..add(mountList(bookmarks, state, onEdit: editor.open))
     ..add(mountTags(tags, state, prompt))
     ..add(mountBookmarklet(bookmarklet, window.location.origin))
@@ -54,6 +55,7 @@ Dispose mountApp(AppState state) {
         ),
       ),
     )
+    ..add(effect(() => search.placeholder = _placeholder(state.route.value)))
     ..add(effect(() => _syncSearch(search, state.route.value.text)))
     ..add(_syncUrl(state))
     ..add(on(window, 'popstate', (_) => state.go(Route.parse(window.location.search))))
@@ -93,8 +95,14 @@ void _showView(
   setBoolAttr(bookmarks, 'hidden', !view.listsBookmarks);
   setBoolAttr(tags, 'hidden', view != View.tags);
   setBoolAttr(bookmarklet, 'hidden', view != View.bookmarklet);
-  search.placeholder = view == View.tags ? 'Filter tags' : 'Search bookmarks';
 }
+
+String _placeholder(Route route) => switch (route) {
+  Route(view: View.tags) => 'Filter tags',
+  Route(view: View.bookmarklet) => 'Search bookmarks',
+  Route(:final String tag) => 'Search in $tag',
+  _ => 'Search bookmarks',
+};
 
 /// Puts [text] in the search field when the route changes from elsewhere
 /// (Back, Escape), without disturbing typing.

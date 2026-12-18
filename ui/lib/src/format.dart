@@ -1,5 +1,7 @@
 import 'package:model/model.dart';
 
+import 'route.dart';
+
 /// [n] with a comma every three digits: `1234` → `1,234`.
 String formatCount(int n) {
   final digits = n.abs().toString();
@@ -11,13 +13,39 @@ String formatCount(int n) {
   return out.toString();
 }
 
-/// The line above the list: `50 of 1,234`, `3 bookmarks`, `1 bookmark`,
-/// `No bookmarks`.
-String describeShown(int shown, int total) {
-  if (total == 0) return 'No bookmarks';
-  if (shown >= total) return '${formatCount(total)} bookmark${total == 1 ? '' : 's'}';
-  return '${formatCount(shown)} of ${formatCount(total)}';
+/// The line under the list's heading for [route], [total] bookmarks:
+/// `1,284 bookmarks, newest first`; empty when there are none.
+String describeCount(Route route, int total) {
+  if (total == 0) return '';
+  final noun = route.text.trim().isEmpty ? (total == 1 ? 'bookmark' : 'bookmarks') : (total == 1 ? 'match' : 'matches');
+  return '${formatCount(total)} $noun, ${_order(route)}';
 }
+
+/// The line under a list of [route] cut short at [shown] of [total]:
+/// `The newest 50 of 1,284. Search or pick a tag to narrow it.`
+String describeCut(Route route, int shown, int total) {
+  final (n, of) = (formatCount(shown), formatCount(total));
+  final searching = route.text.trim().isNotEmpty;
+  final lead = route.view == View.trash
+      ? 'The last $n deleted of $of.'
+      : searching
+      ? 'The best $n of $of matches.'
+      : 'The newest $n of $of.';
+  final hint = switch ((searching, route.tag != null)) {
+    (false, false) => 'Search or pick a tag to narrow it.',
+    (false, true) => 'Search to narrow it.',
+    (true, false) => 'Add words or pick a tag to narrow it.',
+    (true, true) => 'Add words to narrow it.',
+  };
+  return '$lead $hint';
+}
+
+/// The order [Route.query] lists [route] in.
+String _order(Route route) => route.view == View.trash
+    ? 'last deleted first'
+    : route.text.trim().isEmpty
+    ? 'newest first'
+    : 'best first';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

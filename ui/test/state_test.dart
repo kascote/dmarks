@@ -82,18 +82,40 @@ void main() {
     expect(state.loading.value, isFalse);
   });
 
-  test('load more appends the next page', () async {
+  test('only the first page loads; more says whether more match', () async {
     make([for (var i = 1; i <= 5; i++) mark(i)], pageSize: 2).start(const Route());
     await pumpQueue();
     expect(ids(), [5, 4]);
-    expect(state.hasMore.value, isTrue);
-    await state.loadMore();
-    await state.loadMore();
-    expect(ids(), [5, 4, 3, 2, 1]);
+    expect((state.total.value, state.hasMore.value), (5, true));
+    state.go(const Route(text: 'example.com/5'));
+    await pumpQueue();
+    expect(ids(), [5]);
     expect(state.hasMore.value, isFalse);
-    server.log.clear();
-    await state.loadMore();
-    expect(server.log, isEmpty);
+  });
+
+  test('a reload keeps the selected bookmark; a new route starts at the top', () async {
+    make([mark(1), mark(2), mark(3)]).start(const Route());
+    await pumpQueue();
+    state.move(1);
+    expect(state.current.value!.id.value, 2);
+    server.hold = true;
+    final reload = state.reload();
+    await pumpQueue();
+    state.move(1); // while the reload is in flight
+    server.hold = false;
+    await server.release();
+    await reload;
+    expect(state.current.value!.id.value, 1, reason: 'the key pressed meanwhile is kept');
+
+    await state.api.add(const NewBookmark(url: 'https://example.com/4'));
+    await state.reload();
+    expect(state.current.value!.id.value, 1, reason: 'it follows the bookmark, not the place');
+
+    state.go(const Route(view: View.favorites));
+    await pumpQueue();
+    state.go(const Route());
+    await pumpQueue();
+    expect(state.selected.value, 0);
   });
 
   test('move keeps the selection inside the list', () async {

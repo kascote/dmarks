@@ -18,7 +18,7 @@ void main() {
       children: [
         el('input', id: 'search'),
         el('span', id: 'status'),
-        el('nav', id: 'views'),
+        el('aside', id: 'side'),
         el('section', id: 'bookmarks'),
         el('section', id: 'tags'),
         el('section', id: 'bookmarklet'),

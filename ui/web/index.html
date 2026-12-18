@@ -10,15 +10,17 @@
 </head>
 <body>
   <header class="top">
-    <a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28"><span>dmarks</span></a>
-    <input id="search" type="search" placeholder="Search bookmarks" aria-label="Search"
-           autocomplete="off" spellcheck="false" autofocus>
-    <span id="status" class="status"></span>
-    <button id="help" class="help-button" type="button" aria-label="Keyboard shortcuts (?)"
-            title="Keyboard shortcuts (?)">?</button>
+    <div class="top-in">
+      <a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28"><span>dmarks</span></a>
+      <input id="search" type="search" placeholder="Search bookmarks" aria-label="Search"
+             autocomplete="off" spellcheck="false" autofocus>
+      <span id="status" class="status"></span>
+      <button id="help" class="help-button" type="button" aria-label="Keyboard shortcuts (?)"
+              title="Keyboard shortcuts (?)">?</button>
+    </div>
   </header>
   <div class="layout">
-    <nav id="views" class="views" aria-label="Views"></nav>
+    <aside id="side" class="side"></aside>
     <main>
       <section id="bookmarks" aria-label="Bookmarks"></section>
       <section id="tags" aria-label="Tags" hidden></section>

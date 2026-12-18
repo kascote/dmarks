@@ -57,7 +57,8 @@ void main() {
       expect(titles(), ['bücher.example', '<b>bold</b>']);
       expect(root.querySelector('b'), isNull);
       expect(root.querySelector('img'), isNull);
-      expect($<HTMLElement>('.count', within: root).textContent, '2 bookmarks');
+      expect($<HTMLElement>('.count', within: root).textContent, '2 bookmarks, newest first');
+      expect($<HTMLElement>('.list-head h1', within: root).textContent, 'All bookmarks');
       final link = $<HTMLAnchorElement>('.title', within: root);
       expect(link.target, '_blank');
       expect(link.rel, 'noopener noreferrer');
@@ -147,21 +148,27 @@ void main() {
       expect(server[2].isDeleted, isTrue);
     });
 
-    test('a tag filters the list, and its chip removes the filter', () async {
+    test('a tag narrows the list and heads it; its button drops it', () async {
       await mount([
         mark(1, tags: ['dev']),
         mark(2),
-      ]);
+      ], route: const Route(view: View.favorites));
+      expect($<HTMLElement>('.list-head h1', within: root).textContent, 'Favorites');
+      state.go(const Route());
+      await pumpQueue();
       click($('button.tag[data-tag="dev"]', within: root));
       await pumpQueue();
       expect(state.route.value.tag, 'dev');
       expect(titles(), ['example.com/1']);
-      click($('.filter button', within: root));
+      expect($<HTMLElement>('.list-head .crumb', within: root).textContent, 'All bookmarks');
+      expect($<HTMLElement>('.list-head h1', within: root).textContent, 'dev');
+      click($('button.untag', within: root));
       await pumpQueue();
       expect(titles(), hasLength(2));
+      expect($$<HTMLElement>('button.untag', within: root), isEmpty);
     });
 
-    test('load more appears while there is more', () async {
+    test('the first page only, and a line that says more match', () async {
       server = FakeServer([for (var i = 1; i <= 3; i++) mark(i)]);
       state = AppState(Api(server.send), pageSize: 2);
       scope
@@ -169,12 +176,14 @@ void main() {
         ..add(mountList(root, state, onEdit: (_) {}));
       state.start(const Route());
       await pumpQueue();
-      final more = $<HTMLButtonElement>('.more', within: root);
-      expect(more.hasAttribute('hidden'), isFalse);
-      click(more);
+      expect(titles(), hasLength(2));
+      final cut = $<HTMLElement>('.cut', within: root);
+      expect(cut.textContent, 'The newest 2 of 3. Search or pick a tag to narrow it.');
+      expect(cut.hidden, isFalse);
+      expect($$<HTMLElement>('.more', within: root), isEmpty);
+      state.go(const Route(text: 'example.com/3'));
       await pumpQueue();
-      expect(titles(), hasLength(3));
-      expect(more.hasAttribute('hidden'), isTrue);
+      expect(cut.hidden, isTrue);
     });
 
     test('an empty view says so', () async {
@@ -429,17 +438,78 @@ void main() {
   });
 
   group('shell', () {
-    test('nav shows counts and switches views', () async {
+    test('the sidebar shows the views with counts and switches them', () async {
       await setUpState([mark(1, favorite: true), mark(2)]);
-      scope.add(mountNav(root, state));
+      scope.add(mountSidebar(root, state));
       await pumpQueue();
-      final favorites = $<HTMLAnchorElement>('a[data-view="favorites"]', within: root);
+      final favorites = $<HTMLAnchorElement>('.views a[data-view="favorites"]', within: root);
       expect(favorites.querySelector('.n')!.textContent, '1');
       expect(favorites.getAttribute('href'), '?view=favorites');
       expect($('a[data-view=""]', within: root).getAttribute('aria-current'), 'page');
       click(favorites);
       expect(state.route.value.view, View.favorites);
       expect(favorites.getAttribute('aria-current'), 'page');
+      expect($<HTMLElement>('.tag-box a[data-view="tags"]', within: root).textContent, 'Manage');
+      expect($$<HTMLElement>('a[data-view="bookmarklet"]', within: root), hasLength(1));
+    });
+
+    test('the sidebar lists tags by use; a tag picks it, again drops it', () async {
+      await setUpState([
+        mark(1, tags: ['a', 'b']),
+        mark(2, tags: ['b']),
+      ]);
+      scope.add(mountSidebar(root, state));
+      await pumpQueue();
+      List<String> names() => [for (final n in $$<HTMLElement>('.side-tags .name', within: root)) n.textContent!];
+      expect(names(), ['b', 'a']);
+      expect($<HTMLElement>('.side-tags button[data-tag="b"] .n', within: root).textContent, '2');
+      final b = $<HTMLElement>('.side-tags button[data-tag="b"]', within: root);
+      click(b);
+      expect(state.route.value.tag, 'b');
+      expect(b.getAttribute('aria-pressed'), 'true');
+      click(b);
+      expect(state.route.value.tag, isNull);
+      expect(b.getAttribute('aria-pressed'), 'false');
+
+      state.go(const Route(view: View.bookmarklet));
+      click($('.side-tags button[data-tag="a"]', within: root));
+      expect((state.route.value.view, state.route.value.tag), (View.all, 'a'), reason: 'tags list bookmarks');
+    });
+
+    test('the tag filter narrows the tags; Escape empties it first', () async {
+      await setUpState([
+        mark(1, tags: ['dart', 'css']),
+      ], route: const Route(tag: 'css'));
+      scope.add(mountSidebar(root, state));
+      await pumpQueue();
+      final filter = $<HTMLInputElement>('.tag-filter', within: root);
+      expect(filter.placeholder, 'Filter 2 tags');
+      filter
+        ..value = 'da'
+        ..dispatchEvent(Event('input'));
+      expect([for (final n in $$<HTMLElement>('.side-tags .name', within: root)) n.textContent], ['dart']);
+      filter
+        ..value = 'zz'
+        ..dispatchEvent(Event('input'));
+      expect($<HTMLElement>('.side-tags .none', within: root).textContent, 'No tag matches.');
+      final escape = KeyboardEvent('keydown', KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true));
+      filter.dispatchEvent(escape);
+      expect((filter.value, escape.defaultPrevented), ('', true));
+      expect($$<HTMLElement>('.side-tags .name', within: root), hasLength(2));
+      final again = KeyboardEvent('keydown', KeyboardEventInit(key: 'Escape', bubbles: true, cancelable: true));
+      filter.dispatchEvent(again);
+      expect(again.defaultPrevented, isFalse, reason: 'an empty filter leaves Escape to the page');
+    });
+
+    test('focus stays on a sidebar tag when the tags are reloaded', () async {
+      await setUpState([
+        mark(1, tags: ['a']),
+      ]);
+      scope.add(mountSidebar(root, state));
+      await pumpQueue();
+      focus($<HTMLElement>('.side-tags button[data-tag="a"]', within: root));
+      state.tags.value = [...state.tags.value];
+      expect(document.activeElement, $<HTMLElement>('.side-tags button[data-tag="a"]', within: root));
     });
 
     test('the toast shows a notice and runs its action', () async {

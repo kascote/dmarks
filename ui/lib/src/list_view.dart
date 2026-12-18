@@ -11,10 +11,12 @@ import 'icons.dart';
 import 'route.dart';
 import 'state.dart';
 
-/// Renders the bookmark list of [state] into [root]: the tag filter and
-/// count line, the rows, and "Load more". Clicking a tag filters by it;
-/// the row buttons toggle, edit, delete and restore ([onEdit] opens the
-/// editor).
+/// Renders the bookmark list of [state] into [root]: a heading that says
+/// what is shown (the view, or the picked tag with a button to drop it),
+/// how many match and in what order, the rows, and, when more match than
+/// are shown, a line that says so. There is no paging: a search or a tag
+/// narrows the list. Clicking a tag picks it; the row buttons toggle,
+/// edit, delete and restore ([onEdit] opens the editor).
 ///
 /// The list is one stop for Tab: the selected row, then its links and
 /// buttons. Focus on a row selects it; while focus is in the list it
@@ -23,36 +25,38 @@ import 'state.dart';
 ///
 /// Every text from a bookmark goes in as text, never as markup.
 Dispose mountList(Element root, AppState state, {required void Function(Bookmark) onEdit}) {
-  final filter = el<HTMLElement>('span', classes: ['filter']);
-  final count = el<HTMLElement>('span', classes: ['count'], attrs: {'aria-live': 'polite'});
+  final title = el<HTMLElement>('div', classes: ['list-title']);
+  final count = el<HTMLElement>('p', classes: ['count'], attrs: {'aria-live': 'polite'});
   final error = el<HTMLElement>('p', classes: ['error'], attrs: {'role': 'alert'});
   final list = el<HTMLElement>('ol', classes: ['list'], attrs: {'aria-label': 'Bookmarks'});
   final empty = el<HTMLElement>('p', classes: ['empty']);
-  final more = el<HTMLButtonElement>('button', classes: ['more'], attrs: {'type': 'button'}, text: 'Load more');
+  final cut = el<HTMLElement>('p', classes: ['cut']);
   replaceChildren(root, [
-    el('div', classes: ['bar'], children: [filter, count]),
+    el('header', classes: ['list-head'], children: [title, count]),
     error,
     list,
     empty,
-    more,
+    cut,
   ]);
 
-  final shownText = computed(() => describeShown(state.items.value.length, state.total.value));
+  final countText = computed(() => describeCount(state.route.value, state.total.value));
+  final cutText = computed(
+    () => state.hasMore.value ? describeCut(state.route.value, state.items.value.length, state.total.value) : '',
+  );
   final emptyText = computed(() => _emptyText(state));
   return (Disposer()
-        ..add(effect(() => _renderFilter(filter, state.route.value.tag)))
-        ..add(bindText(shownText, count))
+        ..add(effect(() => _renderTitle(title, state.route.value)))
+        ..add(bindText(countText, count))
+        ..add(bindText(cutText, cut))
+        ..add(effect(() => setBoolAttr(cut, 'hidden', cutText.value.isEmpty)))
         ..add(bindText(state.loadError, error))
         ..add(effect(() => setBoolAttr(error, 'hidden', state.loadError.value == null)))
         ..add(bindText(emptyText, empty))
         ..add(effect(() => setBoolAttr(empty, 'hidden', emptyText.value.isEmpty)))
-        ..add(effect(() => setBoolAttr(more, 'hidden', !state.hasMore.value)))
-        ..add(effect(() => setBoolAttr(more, 'disabled', state.loading.value)))
         ..add(bindClass(state.loading, root, 'loading'))
         ..add(effect(() => _renderRows(list, state.items.value, untracked(() => state.selected.value))))
         ..add(effect(() => _markSelected(list, state.selected.value)))
-        ..add(on(more, 'click', (_) => unawaited(state.loadMore())))
-        ..add(delegate(filter, 'click', 'button', (_, _) => state.filterByTag(null)))
+        ..add(delegate(title, 'click', 'button.untag', (_, _) => state.filterByTag(null)))
         ..add(delegate(list, 'click', '.row', (_, row) => state.select(_idOf(row))))
         ..add(delegate(list, 'focusin', '.row', (_, row) => state.select(_idOf(row))))
         // `close` does not bubble: listen while it goes down to the dialog.
@@ -82,15 +86,24 @@ String _emptyView(View view) => switch (view) {
   View.tags || View.bookmarklet => '',
 };
 
-void _renderFilter(HTMLElement filter, String? tag) => replaceChildren(filter, [
-  if (tag != null)
-    el(
-      'button',
-      classes: ['chip', 'active'],
-      attrs: {'type': 'button', 'title': 'Show every tag', 'aria-label': 'Remove the filter by tag $tag'},
-      children: [text(tag), Icon.close.build()],
-    ),
-]);
+/// The view's name; with a picked tag, the tag under the view's name and a
+/// button that drops it.
+void _renderTitle(HTMLElement title, Route route) {
+  final view = route.view == View.all ? 'All bookmarks' : route.view.label;
+  replaceChildren(title, switch (route.tag) {
+    null => [el('h1', text: view)],
+    final tag => [
+      el('span', classes: ['crumb'], text: view),
+      el('h1', text: tag),
+      el(
+        'button',
+        classes: ['untag'],
+        attrs: {'type': 'button', 'title': 'Remove the tag (Esc)', 'aria-label': 'Remove the tag $tag (Esc)'},
+        children: [Icon.close.build()],
+      ),
+    ],
+  });
+}
 
 void _renderRows(HTMLElement list, List<Bookmark> items, int selected) {
   final hadFocus = _holdsFocus(list);
