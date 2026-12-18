@@ -7,14 +7,16 @@ import 'format.dart';
 import 'route.dart';
 import 'state.dart';
 
-/// The sidebar in [root]: the list views with their counts; the tags with
-/// theirs, most used first, narrowed by a filter box, the picked one
-/// pressed; and links to the tags page and the bookmarklet.
+/// The sidebar in [root]: the list views with their counts; the tags of
+/// the bookmarks listed, each with how many of them have it, most first,
+/// narrowed by a filter box, the picked ones first and pressed; and links
+/// to the tags page and the bookmarklet.
 ///
 /// A view link switches view in place, the current one marked
 /// `aria-current="page"`; the links stay real (`?view=…`) for a middle
-/// click. A tag narrows the list to it, or widens it again when it was the
-/// picked one.
+/// click. A tag narrows the list further, to the bookmarks that also have
+/// it; a picked one widens it again. Off a list (the tags page) every tag
+/// shows, and one starts a list of its own.
 Dispose mountSidebar(Element root, AppState state) {
   final links = {for (final v in View.values) v: _viewLink(v)};
   final filter = el<HTMLInputElement>(
@@ -54,12 +56,14 @@ Dispose mountSidebar(Element root, AppState state) {
   ]);
 
   final words = Signal('');
-  final shown = computed(() => matchingTags(state.tags.value, words.value));
+  final source = computed(() => state.route.value.view.listsBookmarks ? state.shownTags.value : state.tags.value);
+  final picked = computed(() => state.route.value.tags);
+  final shown = computed(() => sidebarTags(source.value, picked.value, words.value));
   final scope = Disposer()
     ..add(delegate(root, 'click', 'a[data-view]', (event, link) => _switchView(state, event as MouseEvent, link)))
-    ..add(effect(() => _renderTags(tags, shown.value, untracked(() => state.route.value.tag))))
-    ..add(effect(() => _markTag(tags, state.route.value.tag)))
-    ..add(effect(() => filter.placeholder = 'Filter ${formatCount(state.tags.value.length)} tags'))
+    ..add(effect(() => _renderTags(tags, shown.value, untracked(() => picked.value))))
+    ..add(effect(() => _markTag(tags, picked.value)))
+    ..add(effect(() => filter.placeholder = 'Filter ${formatCount(source.value.length)} tags'))
     ..add(on(filter, 'input', (_) => words.value = filter.value))
     ..add(on(filter, 'keydown', (e) => _filterKey(e as KeyboardEvent, filter, words)))
     ..add(delegate(tags, 'click', 'button[data-tag]', (_, b) => _pick(state, b.getAttribute('data-tag'))));
@@ -93,10 +97,18 @@ String _count(View view, Stats? stats) {
   return n == null || n == 0 ? '' : formatCount(n);
 }
 
-void _pick(AppState state, String? tag) => state.filterByTag(state.route.peek().tag == tag ? null : tag);
+void _pick(AppState state, String? tag) {
+  if (tag == null) return;
+  final r = state.route.peek();
+  if (r.view.listsBookmarks && r.tags.contains(tag)) {
+    state.dropTag(tag);
+  } else {
+    state.pickTag(tag);
+  }
+}
 
 /// Renders [shown] into [list], keeping focus on the tag that had it.
-void _renderTags(HTMLElement list, List<Tag> shown, String? picked) {
+void _renderTags(HTMLElement list, List<Tag> shown, List<String> picked) {
   final active = document.activeElement;
   final focused = active != null && list.contains(active) ? active.getAttribute('data-tag') : null;
   replaceChildren(list, [
@@ -122,11 +134,11 @@ void _renderTags(HTMLElement list, List<Tag> shown, String? picked) {
   }
 }
 
-void _markTag(HTMLElement list, String? picked) {
+void _markTag(HTMLElement list, List<String> picked) {
   final buttons = list.querySelectorAll('button[data-tag]');
   for (var i = 0; i < buttons.length; i++) {
     final b = buttons.item(i)! as Element;
-    b.setAttribute('aria-pressed', '${b.getAttribute('data-tag') == picked}');
+    b.setAttribute('aria-pressed', '${picked.contains(b.getAttribute('data-tag'))}');
   }
 }
 

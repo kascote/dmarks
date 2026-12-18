@@ -253,20 +253,25 @@ final class Bookmarks {
       throw const InvalidQuery('limit must be from 1 to ${BookmarkQuery.maxLimit}');
     }
     if (query.offset < 0) throw const InvalidQuery('offset must not be negative');
-    return _store.query(
-      BookmarkQuery(
-        text: query.text,
-        url: query.url == null ? null : canonicalUrl(query.url!),
-        tags: normalizeTags(query.tags),
-        tagMatch: query.tagMatch,
-        state: query.state,
-        invalid: query.invalid,
-        toRead: query.toRead,
-        favorite: query.favorite,
-        sort: query.sort,
-        limit: query.limit,
-        offset: query.offset,
-      ),
-    );
+    return _store.query(_normalized(query));
   }
+
+  /// The tags on the bookmarks [query] matches (all of them: its limit,
+  /// offset and sort do not count), each with how many of those bookmarks
+  /// have it, most first. Throws as [query] does for a bad filter.
+  List<Tag> tagsOf(BookmarkQuery query) => _store.tagsOf(_normalized(query));
+
+  BookmarkQuery _normalized(BookmarkQuery query) => BookmarkQuery(
+    text: query.text,
+    url: query.url == null ? null : canonicalUrl(query.url!),
+    tags: normalizeTags(query.tags),
+    tagMatch: query.tagMatch,
+    state: query.state,
+    invalid: query.invalid,
+    toRead: query.toRead,
+    favorite: query.favorite,
+    sort: query.sort,
+    limit: query.limit,
+    offset: query.offset,
+  );
 }

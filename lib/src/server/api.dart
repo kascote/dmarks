@@ -15,6 +15,7 @@ import 'json.dart';
 /// | `GET /api/info`                      |                       | versions        |
 /// | `GET /api/stats`                     |                       | [Stats]         |
 /// | `GET /api/bookmarks?<query>`         |                       | [Page]          |
+/// | `GET /api/bookmarks/tags?<query>`    |                       | `[Tag]` (1)     |
 /// | `POST /api/bookmarks`                | [NewBookmark]         | 201, [Bookmark] |
 /// | `GET /api/bookmarks/<id>`            |                       | [Bookmark]      |
 /// | `PATCH /api/bookmarks/<id>`          | [BookmarkPatch]       | [Bookmark]      |
@@ -25,6 +26,9 @@ import 'json.dart';
 /// | `GET /api/tags`                      |                       | `[Tag]`         |
 /// | `PATCH /api/tags/<t>`                | `{"name": "new"}`     | 204             |
 /// | `DELETE /api/tags/<t>`               |                       | 204             |
+///
+/// (1) The tags on the bookmarks the query matches, with how many of them
+/// have each, most first; the query's limit, offset and sort do not count.
 ///
 /// The query parameters are those of [BookmarkQuery.fromParams]. `DELETE`
 /// moves a bookmark to the trash; renaming a tag onto an existing one
@@ -66,6 +70,7 @@ final class _Api {
     ['info'] => {'GET': (_) => jsonResponse(200, _info)},
     ['stats'] => {'GET': (_) => jsonResponse(200, _marks.stats().toJson())},
     ['bookmarks'] => {'GET': _list, 'POST': _add},
+    ['bookmarks', 'tags'] => {'GET': _tagsOf},
     ['bookmarks', final id, ...final rest] when _parseId(id) != null => _bookmark(_parseId(id)!, rest),
     ['tags'] => {
       'GET': (_) => jsonResponse(200, [for (final t in _marks.tags()) t.toJson()]),
@@ -94,6 +99,13 @@ final class _Api {
   Response _list(Request request) {
     final page = _marks.query(BookmarkQuery.fromParams(request.url.queryParametersAll));
     return jsonResponse(200, page.toJson((b) => b.toJson()));
+  }
+
+  Response _tagsOf(Request request) {
+    final tags = _marks.tagsOf(BookmarkQuery.fromParams(request.url.queryParametersAll));
+    return jsonResponse(200, [
+      for (final t in tags) {'name': t.name, 'count': t.count},
+    ]);
   }
 
   Future<Response> _add(Request request) async {

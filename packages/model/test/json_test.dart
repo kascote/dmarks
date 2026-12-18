@@ -80,7 +80,11 @@ void main() {
 
   test('Tag JSON round-trips', () {
     final tag = Tag.fromJson(const Tag('dart', 3).toJson());
-    expect((tag.name, tag.count), ('dart', 3));
+    expect((tag.name, tag.count, tag.lastUsed), ('dart', 3, null));
+    expect(tag.oftenWith, isEmpty);
+    final full = Tag.fromJson(Tag('dart', 3, lastUsed: DateTime.utc(2026, 5, 4), oftenWith: ['flutter']).toJson());
+    expect(full.lastUsed, DateTime.utc(2026, 5, 4));
+    expect(full.oftenWith, ['flutter']);
     expect(() => Tag.fromJson({'name': 'x'}), throwsFormatException);
   });
 

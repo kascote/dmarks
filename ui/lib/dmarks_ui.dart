@@ -14,12 +14,22 @@ export 'src/bookmarklet_view.dart' show mountBookmarklet;
 export 'src/edit.dart' show Edit;
 export 'src/editor.dart' show Editor;
 export 'src/format.dart'
-    show describeCheck, describeCount, describeCut, displayTitle, formatCount, formatDate, matchingTags;
+    show
+        describeCheck,
+        describeCount,
+        describeCut,
+        describeMerge,
+        describeTags,
+        displayTitle,
+        formatCount,
+        formatDate,
+        matchingTags;
 export 'src/help.dart' show KeyHelp;
 export 'src/http.dart' show fetchSend;
 export 'src/info.dart' show describeInfo;
 export 'src/keys.dart' show bindKeys, keyGroups;
 export 'src/list_view.dart' show bookmarkRow, mountList, openBookmark;
+export 'src/merge_dialog.dart' show MergeDialog;
 export 'src/prompt.dart' show Prompt;
 export 'src/route.dart' show Route, View;
 export 'src/shell.dart' show mountToast;

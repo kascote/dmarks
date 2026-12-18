@@ -71,6 +71,9 @@ final class FakeServer {
     ('DELETE', ['tags', final name]) => _deleteTag(name),
     ('POST', ['bookmarks']) => _add(NewBookmark.fromJson(body)).toJson(),
     ('GET', ['bookmarks']) => _query(BookmarkQuery.fromParams(uri.queryParametersAll)).toJson((b) => b.toJson()),
+    ('GET', ['bookmarks', 'tags']) => [
+      for (final t in _tagsOf(BookmarkQuery.fromParams(uri.queryParametersAll))) {'name': t.name, 'count': t.count},
+    ],
     ('GET', ['bookmarks', final id]) => _get(id).toJson(),
     ('PATCH', ['bookmarks', final id]) => _patch(_get(id), BookmarkPatch.fromJson(body)).toJson(),
     ('DELETE', ['bookmarks', final id]) => _put(_get(id), deletedAt: _now).toJson(),
@@ -150,6 +153,18 @@ final class FakeServer {
     return Page(matches.skip(q.offset).take(q.limit).toList(), matches.length);
   }
 
+  List<Tag> _tagsOf(BookmarkQuery q) {
+    final counts = <String, int>{};
+    for (final b in _marks.values.where((b) => _matches(b, q))) {
+      for (final t in b.tags) {
+        counts[t] = (counts[t] ?? 0) + 1;
+      }
+    }
+    final names = counts.keys.toList()
+      ..sort((a, b) => counts[a] != counts[b] ? counts[b]!.compareTo(counts[a]!) : a.compareTo(b));
+    return [for (final n in names) Tag(n, counts[n]!)];
+  }
+
   static bool _matches(Bookmark b, BookmarkQuery q) {
     final stateOk = switch (q.state) {
       BookmarkState.active => !b.isDeleted,
@@ -174,18 +189,31 @@ final class FakeServer {
       favorites: active.where((b) => b.favorite).length,
       invalid: active.where((b) => b.isInvalid).length,
       trash: _marks.length - active.length,
+      untagged: active.where((b) => b.tags.isEmpty).length,
     );
   }
 
   List<Tag> _tags() {
-    final counts = <String, int>{};
-    for (final b in _marks.values.where((b) => !b.isDeleted)) {
-      for (final t in b.tags) {
-        counts[t] = (counts[t] ?? 0) + 1;
+    final active = _marks.values.where((b) => !b.isDeleted).toList();
+    final names = {for (final b in active) ...b.tags}.toList()..sort();
+    return [for (final name in names) _tag(name, active.where((b) => b.tags.contains(name)).toList())];
+  }
+
+  static Tag _tag(String name, List<Bookmark> marks) {
+    final shared = <String, int>{};
+    for (final b in marks) {
+      for (final t in b.tags.where((t) => t != name)) {
+        shared[t] = (shared[t] ?? 0) + 1;
       }
     }
-    return [for (final MapEntry(:key, :value) in counts.entries) Tag(key, value)]
-      ..sort((a, b) => a.name.compareTo(b.name));
+    final often = shared.keys.toList()
+      ..sort((a, b) => shared[a] != shared[b] ? shared[b]!.compareTo(shared[a]!) : a.compareTo(b));
+    return Tag(
+      name,
+      marks.length,
+      lastUsed: marks.map((b) => b.createdAt).reduce((a, b) => a.isAfter(b) ? a : b),
+      oftenWith: often.take(3).toList(),
+    );
   }
 
   Object? _renameTag(String from, String to) {

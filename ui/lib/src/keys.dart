@@ -5,7 +5,6 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'route.dart';
 import 'state.dart';
 
 /// The keyboard map for the shortcuts overlay: groups of `(keys, what
@@ -17,7 +16,7 @@ const keyGroups = [
       ('/', 'Search'),
       ('↑ ↓', 'Next, previous bookmark'),
       ('j k', 'The same'),
-      ('Esc', 'Clear the search, then the tag'),
+      ('Esc', 'Clear the search, then the tags, last first'),
       ('?', 'This list'),
     ],
   ),
@@ -38,8 +37,8 @@ const keyGroups = [
 /// The keyboard: `/` searches; ↑/↓ (or j/k) move the selection, also from
 /// the search field; Enter (or o) opens the selected bookmark with [open];
 /// e, f, t, d and r edit, favorite, mark to read, delete and restore it;
-/// Escape clears the search, then the tag filter, then leaves the field;
-/// `?` calls [help].
+/// Escape clears the search, then the picked tags one by one, last first,
+/// then leaves the field; `?` calls [help].
 ///
 /// Keys are read from [target] (default: the document). While a modal
 /// dialog is open none of them fire: the keys are the dialog's.
@@ -112,8 +111,8 @@ void _escape(AppState state, HTMLInputElement search) {
   if (route.text.isNotEmpty) {
     search.value = '';
     state.go(route.copyWith(text: ''));
-  } else if (route.tag != null && route.view != View.tags) {
-    state.filterByTag(null);
+  } else if (route.tags.isNotEmpty && route.view.listsBookmarks) {
+    state.dropTag(route.tags.last);
   } else {
     search.blur();
   }

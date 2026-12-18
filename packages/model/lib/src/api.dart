@@ -48,6 +48,7 @@ final class Stats {
     required this.favorites,
     required this.invalid,
     required this.trash,
+    required this.untagged,
   });
 
   factory fromJson(Object? json) => switch (json) {
@@ -57,8 +58,9 @@ final class Stats {
       'favorites': final int favorites,
       'invalid': final int invalid,
       'trash': final int trash,
+      'untagged': final int untagged,
     } =>
-      Stats(active: active, toRead: toRead, favorites: favorites, invalid: invalid, trash: trash),
+      Stats(active: active, toRead: toRead, favorites: favorites, invalid: invalid, trash: trash, untagged: untagged),
     _ => throw FormatException('Not stats', json),
   };
 
@@ -68,12 +70,16 @@ final class Stats {
   final int invalid;
   final int trash;
 
+  /// Bookmarks, out of the trash, with no tag.
+  final int untagged;
+
   Map<String, Object?> toJson() => {
     'active': active,
     'toRead': toRead,
     'favorites': favorites,
     'invalid': invalid,
     'trash': trash,
+    'untagged': untagged,
   };
 
   @override

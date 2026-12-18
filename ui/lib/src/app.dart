@@ -10,6 +10,7 @@ import 'help.dart';
 import 'info.dart';
 import 'keys.dart';
 import 'list_view.dart';
+import 'merge_dialog.dart';
 import 'prompt.dart';
 import 'route.dart';
 import 'shell.dart';
@@ -31,15 +32,17 @@ Dispose mountApp(AppState state) {
   final prompt = Prompt(document.body!);
   final editor = Editor(document.body!, state);
   final help = KeyHelp(document.body!);
+  final merge = MergeDialog(document.body!);
 
   final scope = Disposer()
     ..add(prompt.dispose)
     ..add(editor.dispose)
     ..add(help.dispose)
+    ..add(merge.dispose)
     ..add(mountStatus($<HTMLElement>('#status'), state.api.info))
     ..add(mountSidebar($<HTMLElement>('#side'), state))
     ..add(mountList(bookmarks, state, onEdit: editor.open))
-    ..add(mountTags(tags, state, prompt))
+    ..add(mountTags(tags, state, prompt, merge))
     ..add(mountBookmarklet(bookmarklet, window.location.origin))
     ..add(mountToast($<HTMLElement>('#toast'), state))
     ..add(on($<HTMLElement>('#help'), 'click', (_) => help.open()))
@@ -100,7 +103,7 @@ void _showView(
 String _placeholder(Route route) => switch (route) {
   Route(view: View.tags) => 'Filter tags',
   Route(view: View.bookmarklet) => 'Search bookmarks',
-  Route(:final String tag) => 'Search in $tag',
+  Route(:final tags) when tags.isNotEmpty => 'Search in ${tags.join(' + ')}',
   _ => 'Search bookmarks',
 };
 
@@ -120,7 +123,7 @@ Dispose _syncUrl(AppState state) {
     final search = route.toSearch();
     if (search == window.location.search) return;
     final url = search.isEmpty ? window.location.pathname : search;
-    if (route.view != previous.view || route.tag != previous.tag) {
+    if (route.view != previous.view || !route.sameTags(previous)) {
       window.history.pushState(null, '', url);
     } else {
       window.history.replaceState(null, '', url);
@@ -131,7 +134,7 @@ Dispose _syncUrl(AppState state) {
 String _title(Route route) {
   final parts = [
     if (route.text.trim().isNotEmpty) route.text.trim(),
-    ?route.tag,
+    if (route.tags.isNotEmpty) route.tags.join(' + '),
     if (route.view != View.all) route.view.label,
   ];
   return parts.isEmpty ? 'dmarks' : '${parts.join(' · ')} — dmarks';

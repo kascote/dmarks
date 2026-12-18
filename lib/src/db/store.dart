@@ -226,15 +226,43 @@ final class Store {
 
   /// Every tag, by name, with its count of active bookmarks. A tag only
   /// deleted bookmarks carry is listed with count 0.
-  List<Tag> tags() => [
+  List<Tag> tags() => _read(() {
+    final often = _oftenWith();
+    return [
+      for (final row in _db.select(
+        'SELECT t.id, t.name, count(b.id) AS n, max(b.created_at) AS last FROM tags t '
+        'LEFT JOIN bookmark_tags bt ON bt.tag_id = t.id '
+        'LEFT JOIN bookmarks b ON b.id = bt.bookmark_id AND b.deleted_at IS NULL '
+        'GROUP BY t.id ORDER BY t.name',
+      ))
+        Tag(
+          row['name'] as String,
+          row['n'] as int,
+          lastUsed: _optionalDate(row['last'] as int?),
+          oftenWith: often[row['id']] ?? const [],
+        ),
+    ];
+  });
+
+  /// For each tag id, the three tags most often on the same bookmarks (out
+  /// of the trash), most shared first, then by name.
+  Map<int, List<String>> _oftenWith() {
+    final often = <int, List<String>>{};
     for (final row in _db.select(
-      'SELECT t.name, count(b.id) AS n FROM tags t '
-      'LEFT JOIN bookmark_tags bt ON bt.tag_id = t.id '
-      'LEFT JOIN bookmarks b ON b.id = bt.bookmark_id AND b.deleted_at IS NULL '
-      'GROUP BY t.id ORDER BY t.name',
-    ))
-      Tag(row['name'] as String, row['n'] as int),
-  ];
+      'SELECT tag, name FROM ('
+      '  SELECT a.tag_id AS tag, t.name, '
+      '    row_number() OVER (PARTITION BY a.tag_id ORDER BY count(*) DESC, t.name) AS r '
+      '  FROM bookmark_tags a '
+      '  JOIN bookmark_tags o ON o.bookmark_id = a.bookmark_id AND o.tag_id <> a.tag_id '
+      '  JOIN bookmarks b ON b.id = a.bookmark_id AND b.deleted_at IS NULL '
+      '  JOIN tags t ON t.id = o.tag_id '
+      '  GROUP BY a.tag_id, o.tag_id '
+      ') WHERE r <= 3 ORDER BY tag, r',
+    )) {
+      (often[row['tag'] as int] ??= []).add(row['name'] as String);
+    }
+    return often;
+  }
 
   /// How many bookmarks each view has.
   Stats stats() {
@@ -244,7 +272,8 @@ final class Store {
           'count(*) FILTER (WHERE deleted_at IS NULL AND to_read = 1) AS to_read, '
           'count(*) FILTER (WHERE deleted_at IS NULL AND favorite = 1) AS favorites, '
           'count(*) FILTER (WHERE deleted_at IS NULL AND invalid_at IS NOT NULL) AS invalid, '
-          'count(*) FILTER (WHERE deleted_at IS NOT NULL) AS trash '
+          'count(*) FILTER (WHERE deleted_at IS NOT NULL) AS trash, '
+          'count(*) FILTER (WHERE deleted_at IS NULL AND id NOT IN (SELECT bookmark_id FROM bookmark_tags)) AS untagged '
           'FROM bookmarks',
         )
         .single;
@@ -254,6 +283,7 @@ final class Store {
       favorites: row['favorites'] as int,
       invalid: row['invalid'] as int,
       trash: row['trash'] as int,
+      untagged: row['untagged'] as int,
     );
   }
 
@@ -270,6 +300,21 @@ final class Store {
     ]);
     return Page(items, total);
   });
+
+  /// The tags on every bookmark [query] matches, each with how many of
+  /// them have it, most first, then by name.
+  List<Tag> tagsOf(BookmarkQuery query) {
+    final sql = QuerySql(query);
+    return [
+      for (final row in _db.select(
+        'SELECT t.name, count(*) AS n FROM bookmark_tags bt JOIN tags t ON t.id = bt.tag_id '
+        'WHERE bt.bookmark_id IN (SELECT b.id FROM bookmarks b ${sql.where}) '
+        'GROUP BY t.id ORDER BY n DESC, t.name',
+        sql.args,
+      ))
+        Tag(row['name'] as String, row['n'] as int),
+    ];
+  }
 
   /// Like [transaction], but without taking the write lock.
   T _read<T>(T Function() body) {

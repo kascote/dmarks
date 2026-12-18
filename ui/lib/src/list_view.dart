@@ -56,12 +56,12 @@ Dispose mountList(Element root, AppState state, {required void Function(Bookmark
         ..add(bindClass(state.loading, root, 'loading'))
         ..add(effect(() => _renderRows(list, state.items.value, untracked(() => state.selected.value))))
         ..add(effect(() => _markSelected(list, state.selected.value)))
-        ..add(delegate(title, 'click', 'button.untag', (_, _) => state.filterByTag(null)))
+        ..add(delegate(title, 'click', 'button.untag', (_, b) => state.dropTag(b.getAttribute('data-tag')!)))
         ..add(delegate(list, 'click', '.row', (_, row) => state.select(_idOf(row))))
         ..add(delegate(list, 'focusin', '.row', (_, row) => state.select(_idOf(row))))
         // `close` does not bubble: listen while it goes down to the dialog.
         ..add(on(document, 'close', (e) => _refocus(list, e.target), capture: true))
-        ..add(delegate(list, 'click', 'button.tag', (_, tag) => state.filterByTag(tag.getAttribute('data-tag'))))
+        ..add(delegate(list, 'click', 'button.tag', (_, tag) => state.pickTag(tag.getAttribute('data-tag')!)))
         ..add(delegate(list, 'click', 'button[data-action]', (_, button) => _act(state, button, onEdit))))
       .dispose;
 }
@@ -73,7 +73,7 @@ String _emptyText(AppState state) {
   if (state.items.value.isNotEmpty || state.loadError.value != null) return '';
   if (state.loading.value) return 'Loading…';
   final route = state.route.value;
-  if (route.text.trim().isNotEmpty || route.tag != null) return 'Nothing matches.';
+  if (route.text.trim().isNotEmpty || route.tags.isNotEmpty) return 'Nothing matches.';
   return _emptyView(route.view);
 }
 
@@ -86,24 +86,44 @@ String _emptyView(View view) => switch (view) {
   View.tags || View.bookmarklet => '',
 };
 
-/// The view's name; with a picked tag, the tag under the view's name and a
-/// button that drops it.
+/// The view's name; with picked tags, the tags under the view's name, each
+/// with a button that drops it (Escape drops the last one).
 void _renderTitle(HTMLElement title, Route route) {
   final view = route.view == View.all ? 'All bookmarks' : route.view.label;
-  replaceChildren(title, switch (route.tag) {
-    null => [el('h1', text: view)],
-    final tag => [
-      el('span', classes: ['crumb'], text: view),
-      el('h1', text: tag),
-      el(
-        'button',
-        classes: ['untag'],
-        attrs: {'type': 'button', 'title': 'Remove the tag (Esc)', 'aria-label': 'Remove the tag $tag (Esc)'},
-        children: [Icon.close.build()],
-      ),
-    ],
-  });
+  if (route.tags.isEmpty) return replaceChildren(title, [el('h1', text: view)]);
+  final last = route.tags.last;
+  replaceChildren(title, [
+    el('span', classes: ['crumb'], text: view),
+    el(
+      'h1',
+      children: [
+        for (final tag in route.tags) ...[
+          if (tag != route.tags.first) el('span', classes: ['plus'], attrs: {'aria-hidden': 'true'}, text: '+'),
+          el(
+            'span',
+            classes: ['picked'],
+            children: [
+              text(tag),
+              _untag(tag, esc: tag == last),
+            ],
+          ),
+        ],
+      ],
+    ),
+  ]);
 }
+
+HTMLElement _untag(String tag, {required bool esc}) => el(
+  'button',
+  classes: ['untag'],
+  attrs: {
+    'type': 'button',
+    'data-tag': tag,
+    'title': esc ? 'Remove the tag (Esc)' : 'Remove the tag',
+    'aria-label': esc ? 'Remove the tag $tag (Esc)' : 'Remove the tag $tag',
+  },
+  children: [Icon.close.build()],
+);
 
 void _renderRows(HTMLElement list, List<Bookmark> items, int selected) {
   final hadFocus = _holdsFocus(list);

@@ -148,23 +148,35 @@ void main() {
       expect(server[2].isDeleted, isTrue);
     });
 
-    test('a tag narrows the list and heads it; its button drops it', () async {
+    test('each tag clicked narrows the list and heads it; its button drops it', () async {
       await mount([
-        mark(1, tags: ['dev']),
-        mark(2),
+        mark(1, tags: ['dev', 'web']),
+        mark(2, tags: ['dev']),
+        mark(3),
       ], route: const Route(view: View.favorites));
       expect($<HTMLElement>('.list-head h1', within: root).textContent, 'Favorites');
       state.go(const Route());
       await pumpQueue();
-      click($('button.tag[data-tag="dev"]', within: root));
+      click($('.row[data-id="1"] button.tag[data-tag="dev"]', within: root));
       await pumpQueue();
-      expect(state.route.value.tag, 'dev');
+      expect(titles(), ['example.com/2', 'example.com/1']);
+      click($('.row[data-id="1"] button.tag[data-tag="web"]', within: root));
+      await pumpQueue();
+      expect(state.route.value.tags, ['dev', 'web']);
       expect(titles(), ['example.com/1']);
       expect($<HTMLElement>('.list-head .crumb', within: root).textContent, 'All bookmarks');
-      expect($<HTMLElement>('.list-head h1', within: root).textContent, 'dev');
+      expect($<HTMLElement>('.list-head h1', within: root).textContent, 'dev+web');
+      final buttons = $$<HTMLElement>('button.untag', within: root);
+      expect(
+        [for (final b in buttons) b.getAttribute('aria-label')],
+        ['Remove the tag dev', 'Remove the tag web (Esc)'],
+      );
+      click(buttons.first);
+      await pumpQueue();
+      expect(state.route.value.tags, ['web']);
       click($('button.untag', within: root));
       await pumpQueue();
-      expect(titles(), hasLength(2));
+      expect(titles(), hasLength(3));
       expect($$<HTMLElement>('button.untag', within: root), isEmpty);
     });
 
@@ -263,6 +275,23 @@ void main() {
       await pumpQueue();
       expect(search.value, '');
       expect(state.items.value, hasLength(2));
+    });
+
+    test('Escape then drops the picked tags, last first', () async {
+      await mount([
+        mark(1, tags: ['a', 'b']),
+        mark(2, tags: ['a']),
+      ]);
+      state.go(const Route(text: 'x', tags: ['a', 'b']));
+      for (final expected in [
+        ['a', 'b'],
+        ['a'],
+        <String>[],
+      ]) {
+        press(root, 'Escape');
+        expect(state.route.value.text, '');
+        expect(state.route.value.tags, expected);
+      }
     });
 
     test('f, t and d act on the selection; nothing fires under a modal dialog', () async {
@@ -387,33 +416,66 @@ void main() {
 
   group('tags view', () {
     late Prompt prompt;
+    late MergeDialog merge;
     Future<void> mount(List<Bookmark> marks) async {
       await setUpState(marks, route: const Route(view: View.tags));
       final view = el<HTMLElement>('section');
       root.appendChild(view);
       prompt = Prompt(root);
+      merge = MergeDialog(root);
       scope
         ..add(prompt.dispose)
-        ..add(mountTags(view, state, prompt));
+        ..add(merge.dispose)
+        ..add(mountTags(view, state, prompt, merge));
     }
 
-    List<String> names() => [for (final b in $$<HTMLElement>('.tag-list button.tag', within: root)) b.textContent!];
+    List<String> names() => [
+      for (final b in $$<HTMLElement>('.tag-table button.tag-name', within: root)) b.textContent!,
+    ];
+    HTMLElement row(String tag) =>
+        $$<HTMLElement>('.tag-table tbody tr', within: root).firstWhere((r) => r.getAttribute('data-tag') == tag);
+    void check(String tag) => click(row(tag).querySelector('input.pick')!);
 
-    test('lists tags by use, narrowed by the search text', () async {
+    test('a table of tags by name, with their bookmarks, company and last use', () async {
+      await mount([
+        mark(1, tags: ['b', 'a']),
+        mark(2, tags: ['b', 'c']),
+        mark(3),
+      ]);
+      expect(names(), ['a', 'b', 'c']);
+      expect($<HTMLElement>('.list-head .count', within: root).textContent, '3 tags on 3 bookmarks · 1 have none');
+      final b = row('b');
+      expect(b.querySelector('td.n')!.textContent, '2');
+      expect(b.querySelector('.often')!.textContent, 'a, c');
+      expect(b.querySelector('.last time'), isNotNull);
+      expect($('th[data-by="name"]', within: root).getAttribute('aria-sort'), 'ascending');
+    });
+
+    test('a column heading sorts by it; again flips it; the search narrows', () async {
       await mount([
         mark(1, tags: ['a', 'b']),
         mark(2, tags: ['b']),
+        mark(3, tags: ['c']),
       ]);
-      expect(names(), ['b', 'a']);
+      click($('button[data-sort="count"]', within: root));
+      expect(names(), ['b', 'a', 'c']);
+      expect($('th[data-by="count"]', within: root).getAttribute('aria-sort'), 'descending');
+      expect($('th[data-by="name"]', within: root).hasAttribute('aria-sort'), isFalse);
+      click($('button[data-sort="count"]', within: root));
+      expect(names(), ['a', 'c', 'b']);
+      click($('button[data-sort="last"]', within: root));
+      expect(names(), ['c', 'b', 'a'], reason: 'c is on the newest bookmark; b and a tie, by name');
       state.type('a');
       expect(names(), ['a']);
+      state.type('zz');
+      expect($<HTMLElement>('.empty', within: root).textContent, 'No tag matches.');
     });
 
     test('rename asks for the new name', () async {
       await mount([
         mark(1, tags: ['old']),
       ]);
-      click($('.tag-list button.rename', within: root));
+      click($('.tag-table button.rename', within: root));
       expect(prompt.isOpen, isTrue);
       final field = $<HTMLInputElement>('dialog.prompt input', within: root)..value = 'fresh';
       field.form!.requestSubmit();
@@ -426,14 +488,115 @@ void main() {
       await mount([
         mark(1, tags: ['x']),
       ]);
-      click($('.tag-list button.delete', within: root));
+      click($('.tag-table button.delete', within: root));
       click($$<HTMLButtonElement>('dialog.prompt button', within: root).first);
       await pumpQueue();
       expect(names(), ['x']);
-      click($('.tag-list button.delete', within: root));
+      click($('.tag-table button.delete', within: root));
       $<HTMLFormElement>('dialog.prompt form', within: root).requestSubmit();
       await pumpQueue();
       expect(names(), isEmpty);
+    });
+
+    test('checked tags show in a bar; the header box checks every tag shown', () async {
+      await mount([
+        mark(1, tags: ['a', 'b', 'c']),
+      ]);
+      final bar = $<HTMLElement>('.selection', within: root);
+      final all = $<HTMLInputElement>('thead input', within: root);
+      expect(bar.hidden, isTrue);
+      check('b');
+      expect(bar.hidden, isFalse);
+      expect(bar.querySelector('strong')!.textContent, '1 tag checked');
+      expect((bar.querySelector('button.merge')! as HTMLButtonElement).disabled, isTrue);
+      expect((all.checked, all.indeterminate), (false, true));
+      click(all);
+      expect(bar.querySelector('.names')!.textContent, 'a, b, c');
+      expect((all.checked, all.indeterminate), (true, false));
+      click(bar.querySelector('button.clear')!);
+      expect(bar.hidden, isTrue);
+      expect(row('a').classList.contains('picked'), isFalse);
+    });
+
+    test('merge asks which name stays, the most used first, or a new one', () async {
+      await mount([
+        mark(1, tags: ['dart', 'dartlang']),
+        mark(2, tags: ['dart']),
+        mark(3, tags: ['go']),
+      ]);
+      check('dartlang');
+      check('dart');
+      click($('.selection button.merge', within: root));
+      expect(merge.isOpen, isTrue);
+      final radios = $$<HTMLInputElement>('dialog.merge input[type="radio"]', within: root);
+      expect([for (final r in radios) r.value], ['dart', 'dartlang', '']);
+      expect(radios.first.checked, isTrue);
+      expect($<HTMLElement>('dialog.merge .summary', within: root).textContent, contains('“dartlang” goes away'));
+      final ok = $<HTMLButtonElement>('dialog.merge button.primary', within: root);
+      expect(ok.textContent, 'Merge into dart');
+
+      final name = $<HTMLInputElement>('dialog.merge input[type="text"]', within: root);
+      focus(name);
+      name
+        ..value = 'Dart Lang'
+        ..dispatchEvent(Event('input'));
+      expect(radios.last.checked, isTrue);
+      expect(ok.textContent, 'Merge into dart lang');
+      ok.form!.requestSubmit();
+      await pumpQueue();
+      expect(merge.isOpen, isFalse);
+      expect(names(), ['dart lang', 'go']);
+      expect(server[1].tags, ['dart lang']);
+      expect($<HTMLElement>('.selection', within: root).hidden, isTrue);
+      expect(state.notice.value!.text, 'Merged 2 tags into “dart lang”');
+    });
+
+    test('a bad new name keeps the merge dialog open and says why', () async {
+      await mount([
+        mark(1, tags: ['a', 'b']),
+      ]);
+      check('a');
+      check('b');
+      click($('.selection button.merge', within: root));
+      final name = $<HTMLInputElement>('dialog.merge input[type="text"]', within: root);
+      focus(name);
+      name
+        ..value = 'x,y'
+        ..dispatchEvent(Event('input'));
+      name.form!.requestSubmit();
+      expect(merge.isOpen, isTrue);
+      expect($<HTMLElement>('dialog.merge .form-error', within: root).textContent, isNotEmpty);
+      click($$<HTMLButtonElement>('dialog.merge button', within: root).first);
+      expect(merge.isOpen, isFalse);
+      expect(names(), ['a', 'b']);
+    });
+
+    test('delete the checked tags after asking', () async {
+      await mount([
+        mark(1, tags: ['a', 'b', 'c']),
+      ]);
+      check('a');
+      check('c');
+      click($('.selection button.delete', within: root));
+      expect($<HTMLElement>('dialog.prompt h2', within: root).textContent, 'Delete 2 tags');
+      $<HTMLFormElement>('dialog.prompt form', within: root).requestSubmit();
+      await pumpQueue();
+      expect(names(), ['b']);
+      expect(state.notice.value!.text, 'Deleted 2 tags');
+    });
+
+    test('focus and checks survive a reload of the tags', () async {
+      await mount([
+        mark(1, tags: ['a', 'b']),
+      ]);
+      check('b');
+      final box = row('b').querySelector('input.pick')! as HTMLElement;
+      focus(box);
+      state.tags.value = [...state.tags.value];
+      final again = row('b').querySelector('input.pick')! as HTMLInputElement;
+      expect(again, isNot(same(box)));
+      expect(document.activeElement, again);
+      expect(again.checked, isTrue);
     });
   });
 
@@ -453,33 +616,48 @@ void main() {
       expect($$<HTMLElement>('a[data-view="bookmarklet"]', within: root), hasLength(1));
     });
 
-    test('the sidebar lists tags by use; a tag picks it, again drops it', () async {
+    test('the sidebar lists the tags of the bookmarks listed; a tag narrows, again widens', () async {
       await setUpState([
         mark(1, tags: ['a', 'b']),
-        mark(2, tags: ['b']),
+        mark(2, tags: ['b', 'c']),
+        mark(3, tags: ['c']),
       ]);
       scope.add(mountSidebar(root, state));
       await pumpQueue();
+      HTMLElement tag(String name) => $<HTMLElement>('.side-tags button[data-tag="$name"]', within: root);
       List<String> names() => [for (final n in $$<HTMLElement>('.side-tags .name', within: root)) n.textContent!];
-      expect(names(), ['b', 'a']);
-      expect($<HTMLElement>('.side-tags button[data-tag="b"] .n', within: root).textContent, '2');
-      final b = $<HTMLElement>('.side-tags button[data-tag="b"]', within: root);
-      click(b);
-      expect(state.route.value.tag, 'b');
-      expect(b.getAttribute('aria-pressed'), 'true');
-      click(b);
-      expect(state.route.value.tag, isNull);
-      expect(b.getAttribute('aria-pressed'), 'false');
+      List<String> counts() => [for (final n in $$<HTMLElement>('.side-tags .n', within: root)) n.textContent!];
+      expect(names(), ['b', 'c', 'a']);
+      expect(counts(), ['2', '2', '1']);
+
+      click(tag('c'));
+      await pumpQueue();
+      expect(state.route.value.tags, ['c']);
+      expect(names(), ['c', 'b'], reason: 'the picked first, then the tags on c bookmarks');
+      expect(counts(), ['2', '1']);
+      expect(tag('c').getAttribute('aria-pressed'), 'true');
+      click(tag('b'));
+      await pumpQueue();
+      expect(state.route.value.tags, ['c', 'b']);
+      expect(names(), ['c', 'b']);
+      expect([tag('c'), tag('b')].map((b) => b.getAttribute('aria-pressed')), ['true', 'true']);
+      click(tag('c'));
+      await pumpQueue();
+      expect(state.route.value.tags, ['b']);
+      expect(names(), ['b', 'a', 'c']);
 
       state.go(const Route(view: View.bookmarklet));
-      click($('.side-tags button[data-tag="a"]', within: root));
-      expect((state.route.value.view, state.route.value.tag), (View.all, 'a'), reason: 'tags list bookmarks');
+      await pumpQueue();
+      expect(names(), ['b', 'c', 'a'], reason: 'off a list, every tag, by use then name');
+      click(tag('a'));
+      expect(state.route.value.view, View.all, reason: 'a tag starts a list');
+      expect(state.route.value.tags, ['a']);
     });
 
     test('the tag filter narrows the tags; Escape empties it first', () async {
       await setUpState([
         mark(1, tags: ['dart', 'css']),
-      ], route: const Route(tag: 'css'));
+      ]);
       scope.add(mountSidebar(root, state));
       await pumpQueue();
       final filter = $<HTMLInputElement>('.tag-filter', within: root);

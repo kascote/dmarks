@@ -167,6 +167,34 @@ void main() {
       add('https://b.example/', tags: ['x']);
       marks.delete(a.id);
       expect([for (final t in marks.tags()) (t.name, t.count)], [('x', 1), ('y', 0)]);
+      expect([for (final t in marks.tags()) t.oftenWith], [isEmpty, isEmpty], reason: 'a trashed bookmark shares none');
+      expect([for (final t in marks.tags()) t.lastUsed != null], [true, false]);
+    });
+
+    test('tagsOf counts the tags among the bookmarks a query matches', () {
+      add('https://a.example/', tags: ['x', 'a', 'b']);
+      add('https://b.example/', tags: ['x', 'b']);
+      add('https://c.example/', tags: ['b']);
+      final d = add('https://d.example/', tags: ['x', 'z']);
+      marks.delete(d.id);
+      List<(String, int)> counts(BookmarkQuery q) => [for (final t in marks.tagsOf(q)) (t.name, t.count)];
+      expect(counts(const BookmarkQuery()), [('b', 3), ('x', 2), ('a', 1)]);
+      expect(counts(const BookmarkQuery(tags: ['X'], tagMatch: TagMatch.all)), [('b', 2), ('x', 2), ('a', 1)]);
+      expect(counts(const BookmarkQuery(tags: ['x', 'a'], tagMatch: TagMatch.all, limit: 1)), [
+        ('a', 1),
+        ('b', 1),
+        ('x', 1),
+      ]);
+      expect(counts(const BookmarkQuery(state: BookmarkState.deleted)), [('x', 1), ('z', 1)]);
+    });
+
+    test('tags() says which tags go with each, most shared first, three at most', () {
+      add('https://a.example/', tags: ['x', 'a', 'b', 'c', 'd']);
+      add('https://b.example/', tags: ['x', 'd', 'c']);
+      add('https://c.example/', tags: ['x', 'd']);
+      final x = marks.tags().firstWhere((t) => t.name == 'x');
+      expect(x.oftenWith, ['d', 'c', 'a']);
+      expect(x.count, 3);
     });
 
     test('rename, and rename onto an existing tag merges', () {
@@ -325,7 +353,7 @@ void main() {
   });
 
   test('stats count each view; only trash counts deleted bookmarks', () {
-    expect(marks.stats().toJson(), {'active': 0, 'toRead': 0, 'favorites': 0, 'invalid': 0, 'trash': 0});
+    expect(marks.stats().toJson(), {'active': 0, 'toRead': 0, 'favorites': 0, 'invalid': 0, 'trash': 0, 'untagged': 0});
     add('https://a.example/', toRead: true);
     final b = add('https://b.example/', toRead: true);
     marks
@@ -333,7 +361,7 @@ void main() {
       ..delete(b.id);
     final c = add('https://c.example/');
     db.execute('UPDATE bookmarks SET invalid_at = 1 WHERE id IN (?, ?)', [b.id.value, c.id.value]);
-    expect(marks.stats().toJson(), {'active': 2, 'toRead': 1, 'favorites': 0, 'invalid': 1, 'trash': 1});
+    expect(marks.stats().toJson(), {'active': 2, 'toRead': 1, 'favorites': 0, 'invalid': 1, 'trash': 1, 'untagged': 2});
   });
 
   group('transaction', () {

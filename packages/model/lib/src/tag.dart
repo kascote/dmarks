@@ -2,17 +2,42 @@ import 'errors.dart';
 
 /// A tag and how many active (not deleted) bookmarks carry it.
 final class Tag {
-  const new(this.name, this.count);
+  const new(this.name, this.count, {this.lastUsed, this.oftenWith = const []});
 
   factory fromJson(Map<String, Object?> json) => switch (json) {
-    {'name': final String name, 'count': final int count} => Tag(name, count),
+    {'name': final String name, 'count': final int count} => Tag(
+      name,
+      count,
+      lastUsed: switch (json['lastUsed']) {
+        final String at => DateTime.parse(at),
+        _ => null,
+      },
+      oftenWith: switch (json['oftenWith']) {
+        final List<Object?> names => names.whereType<String>().toList(),
+        _ => const [],
+      },
+    ),
     _ => throw FormatException('Not a tag', json),
   };
 
   final String name;
+
+  /// How many bookmarks, out of the trash, have it.
   final int count;
 
-  Map<String, Object?> toJson() => {'name': name, 'count': count};
+  /// When the newest of those bookmarks was added; `null` when none.
+  final DateTime? lastUsed;
+
+  /// The tags most often on the same bookmarks, most shared first: three
+  /// at most.
+  final List<String> oftenWith;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'count': count,
+    'lastUsed': lastUsed?.toUtc().toIso8601String(),
+    'oftenWith': oftenWith,
+  };
 
   @override
   String toString() => 'Tag($name, $count)';

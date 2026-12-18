@@ -56,17 +56,21 @@ The UI is for finding and opening bookmarks first:
   a tag; the best matches come first (title, then tags, then URL and
   description).
 - Views: all, to read, favorites, invalid (found dead by `validate`) and
-  trash. Narrow any of them to a tag from the sidebar. The list shows the
-  first 50; a search or a tag narrows it, there is no paging. The page URL
+  trash. Narrow any of them by tags from the sidebar: it lists the tags of
+  the bookmarks shown, with their counts, and each one picked narrows the
+  list to bookmarks that have it too. The list shows the first 50; a search
+  or a tag narrows it, there is no paging. The page URL
   holds the search, the tag and the view, so a view can be bookmarked and
   Back works.
 - Keyboard: `/` search, `↑`/`↓` or `j`/`k` move, `Enter` or `o` open, `e`
   edit, `f` favorite, `t` to read, `d` delete, `r` restore (in the trash),
   `Esc` clear, `?` lists them all. They work wherever focus is, except
   while typing in a field; Tab reaches the list at its selected row.
-- Edit a bookmark's title, description, URL and tags; rename and delete tags
-  on the tags page. A deleted bookmark can be brought back with Undo, or later
-  from the trash.
+- Edit a bookmark's title, description, URL and tags. The tags page is a
+  table of every tag with its bookmarks, the tags most often with it and when
+  it was last used, sortable by each; rename or delete a tag there, or check
+  several to merge them into one name or delete them together. A deleted
+  bookmark can be brought back with Undo, or later from the trash.
 
 **Search from the address bar.** `http://localhost:8080/?q=` followed by the
 words opens the UI with that search. Add it to the browser as a search

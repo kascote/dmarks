@@ -210,7 +210,14 @@ void main() {
       await add('https://a.example/', toRead: true);
       final id = await add('https://b.example/');
       await send('DELETE', '/api/bookmarks/$id');
-      expect(await ok(send('GET', '/api/stats')), {'active': 1, 'toRead': 1, 'favorites': 0, 'invalid': 0, 'trash': 1});
+      expect(await ok(send('GET', '/api/stats')), {
+        'active': 1,
+        'toRead': 1,
+        'favorites': 0,
+        'invalid': 0,
+        'trash': 1,
+        'untagged': 1,
+      });
     });
   });
 
@@ -237,17 +244,55 @@ void main() {
       expect((await ok(send('DELETE', '/api/bookmarks/$id/tags/ci%2Fcd')))['tags'], ['x']);
     });
 
+    test('the tags of the bookmarks a query matches', () async {
+      await add('https://a.example/', tags: ['a', 'b']);
+      await add('https://b.example/', tags: ['b']);
+      expect(await json(await send('GET', '/api/bookmarks/tags?tag=a&tagMatch=all')), [
+        {'name': 'a', 'count': 1},
+        {'name': 'b', 'count': 1},
+      ]);
+      expect(await json(await send('GET', '/api/bookmarks/tags')), [
+        {'name': 'b', 'count': 2},
+        {'name': 'a', 'count': 1},
+      ]);
+      await fails(send('GET', '/api/bookmarks/tags?nope=1'), 400);
+    });
+
+    Future<List<Map<String, Object?>>> tagList() async => [
+      for (final t in (await json(await send('GET', '/api/tags')))! as List<Object?>) t! as Map<String, Object?>,
+    ];
+
     test('list, rename (merging), delete', () async {
       await add('https://a.example/', tags: ['a', 'b']);
       await add('https://b.example/', tags: ['b']);
-      expect(await json(await send('GET', '/api/tags')), [
-        {'name': 'a', 'count': 1},
-        {'name': 'b', 'count': 2},
-      ]);
+      final tags = await tagList();
+      expect(
+        [
+          for (final t in tags) {'name': t['name'], 'count': t['count'], 'oftenWith': t['oftenWith']},
+        ],
+        [
+          {
+            'name': 'a',
+            'count': 1,
+            'oftenWith': ['b'],
+          },
+          {
+            'name': 'b',
+            'count': 2,
+            'oftenWith': ['a'],
+          },
+        ],
+      );
+      expect(tags.map((t) => DateTime.parse(t['lastUsed']! as String)), everyElement(isA<DateTime>()));
       expect((await send('PATCH', '/api/tags/a', body: {'name': 'B'})).statusCode, 204);
-      expect(await json(await send('GET', '/api/tags')), [
-        {'name': 'b', 'count': 2},
-      ]);
+      expect(
+        [
+          for (final t in await tagList()) {'name': t['name'], 'count': t['count'], 'oftenWith': t['oftenWith']},
+        ],
+        [
+          {'name': 'b', 'count': 2, 'oftenWith': <String>[]},
+        ],
+      );
       expect((await send('DELETE', '/api/tags/b')).statusCode, 204);
       expect(await json(await send('GET', '/api/tags')), isEmpty);
       await fails(send('DELETE', '/api/tags/b'), 404);

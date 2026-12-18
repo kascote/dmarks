@@ -31,7 +31,7 @@ String describeCut(Route route, int shown, int total) {
       : searching
       ? 'The best $n of $of matches.'
       : 'The newest $n of $of.';
-  final hint = switch ((searching, route.tag != null)) {
+  final hint = switch ((searching, route.tags.isNotEmpty)) {
     (false, false) => 'Search or pick a tag to narrow it.',
     (false, true) => 'Search to narrow it.',
     (true, false) => 'Add words or pick a tag to narrow it.',
@@ -46,6 +46,44 @@ String _order(Route route) => route.view == View.trash
     : route.text.trim().isEmpty
     ? 'newest first'
     : 'best first';
+
+/// The sidebar's tags: the [picked] ones first, in the order picked, with
+/// their counts in [source] (0 when it has none), then the rest of
+/// [source] that matches [words], most used first.
+List<Tag> sidebarTags(List<Tag> source, List<String> picked, String words) {
+  final counts = {for (final t in source) t.name: t};
+  return [
+    for (final name in picked) counts[name] ?? Tag(name, 0),
+    ...matchingTags([
+      for (final t in source)
+        if (!picked.contains(t.name)) t,
+    ], words),
+  ];
+}
+
+/// What merging tags [names] into [keep] does, for the merge dialog.
+String describeMerge(List<String> names, String keep) {
+  final gone = [
+    for (final n in names)
+      if (n != keep) n,
+  ];
+  if (gone.isEmpty) return 'Nothing changes.';
+  final tagged = gone.map((n) => '“$n”').toList();
+  final which = tagged.length == 1
+      ? tagged.single
+      : '${tagged.sublist(0, tagged.length - 1).join(', ')} or ${tagged.last}';
+  final end = gone.length == 1 ? '${tagged.single} goes away' : 'those tags go away';
+  return 'Bookmarks tagged $which get “$keep” instead, and $end.';
+}
+
+/// The tags page's line under its heading: `43 tags on 85 bookmarks · 12
+/// have none`.
+String describeTags(int tags, Stats? stats) {
+  final count = '${formatCount(tags)} tag${tags == 1 ? '' : 's'}';
+  if (stats == null) return count;
+  final on = '$count on ${formatCount(stats.active)} bookmark${stats.active == 1 ? '' : 's'}';
+  return stats.untagged == 0 ? on : '$on · ${formatCount(stats.untagged)} have none';
+}
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

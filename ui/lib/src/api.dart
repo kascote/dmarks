@@ -57,6 +57,13 @@ class Api {
     return Page.fromJson(_object(json), Bookmark.fromJson);
   }
 
+  /// The tags on the bookmarks [query] matches, with how many of them have
+  /// each, most first.
+  Future<List<Tag>> tagsOf(BookmarkQuery query, {Future<void>? cancel}) async {
+    final path = Uri(path: '/api/bookmarks/tags', queryParameters: query.toParams());
+    return _tagList(await _call('GET', '$path', cancel: cancel));
+  }
+
   Future<Bookmark> bookmark(BookmarkId id) => _bookmark('GET', _path(id));
 
   /// The bookmark with [url] (in any form `canonicalUrl` accepts), in the
@@ -79,8 +86,9 @@ class Api {
 
   Future<Bookmark> removeTag(BookmarkId id, String tag) => _bookmark('DELETE', '${_path(id)}/tags/${_segment(tag)}');
 
-  Future<List<Tag>> tags() async {
-    final json = await _call('GET', '/api/tags');
+  Future<List<Tag>> tags() async => _tagList(await _call('GET', '/api/tags'));
+
+  List<Tag> _tagList(Object? json) {
     if (json is! List<Object?>) throw FormatException('Not a tag list', json);
     return [for (final t in json) Tag.fromJson(_object(t))];
   }

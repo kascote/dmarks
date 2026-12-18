@@ -122,6 +122,7 @@ kbd { font: var(--text-2xs) var(--font-mono); padding: 0 .3rem; border: 1px soli
 }
 .tag-filter:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
 .side-tags { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; flex: 1; }
+.side-tags li + li { margin-top: 1px; }
 .side-tags button {
   display: flex; justify-content: space-between; gap: .5rem; width: 100%; padding: .3rem .6rem; border: 0;
   border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer;
@@ -142,6 +143,9 @@ kbd { font: var(--text-2xs) var(--font-mono); padding: 0 .3rem; border: 1px soli
 .list-title { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .5rem; }
 .list-head .crumb { flex-basis: 100%; font-size: var(--text-sm); color: var(--muted); }
 .list-head h1 { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-bold); letter-spacing: -.01em; overflow-wrap: anywhere; }
+.list-title h1 { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; }
+.list-title .picked { display: inline-flex; align-items: center; gap: .35rem; }
+.list-title .plus { color: var(--muted); font-weight: normal; }
 .untag {
   display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: 0;
   border: 0; border-radius: var(--radius-pill); background: var(--chip); color: var(--muted); cursor: pointer;
@@ -201,15 +205,53 @@ kbd { font: var(--text-2xs) var(--font-mono); padding: 0 .3rem; border: 1px soli
 .row:not(:hover):not(.selected) .actions:has([aria-pressed="true"]) { opacity: 1; }
 .row:not(:hover):not(.selected) .actions:has([aria-pressed="true"]) .act:not([aria-pressed="true"]) { visibility: hidden; }
 
-/* Tags view */
-.bar { display: flex; align-items: center; min-height: 2rem; margin-bottom: .25rem; }
-.bar .count { margin: 0 0 0 auto; }
-.tag-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .25rem 1rem; }
-.tag-list li { display: flex; align-items: center; gap: .5rem; padding: .25rem .5rem; border-radius: var(--radius-sm); }
-.tag-list li:hover { background: var(--hover); }
-.tag-list .n { color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
-.tag-list .actions { margin-left: auto; opacity: 0; }
-.tag-list li:hover .actions, .tag-list .actions:focus-within { opacity: 1; }
+/* Tags page: a table, and a bar for the checked tags */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.selection {
+  position: sticky; bottom: 1rem; z-index: 1; display: flex; align-items: center; gap: .75rem;
+  margin: .75rem 0 0; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); box-shadow: var(--shadow-toast); font-size: var(--text-sm);
+}
+.selection .names { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.selection button { padding: .3rem .8rem; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; }
+.selection button.merge { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.selection button.delete { color: var(--danger); }
+.selection button:disabled { opacity: .6; cursor: default; }
+.tag-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.tag-table th {
+  position: sticky; top: var(--top); z-index: 1; background: var(--bg); text-align: left; padding: .5rem .6rem;
+  border-bottom: 1px solid var(--line); font-size: var(--text-xs); font-weight: var(--weight-bold); color: var(--muted); white-space: nowrap;
+}
+.tag-table th button { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.tag-table th button:hover, .tag-table th[aria-sort] button { color: var(--fg); }
+.tag-table .arrow { display: inline-block; width: 1em; margin-left: .2rem; }
+.tag-table td { padding: .35rem .6rem; border-bottom: 1px solid var(--line); }
+.tag-table tbody tr:hover td { background: var(--hover); }
+.tag-table tr.picked td { background: var(--select); }
+.tag-table .pick { width: 1.5rem; }
+.tag-name { border: 0; background: none; padding: 0; font: inherit; font-weight: var(--weight-medium); color: var(--fg); cursor: pointer; text-align: left; }
+.tag-name:hover { color: var(--accent); text-decoration: underline; }
+.tag-table td.n { white-space: nowrap; font-variant-numeric: tabular-nums; width: 9rem; }
+.tag-table td.n > span:first-child { display: inline-block; min-width: 2.5rem; text-align: right; }
+.meter { display: inline-block; width: 4rem; height: 6px; margin-left: .5rem; vertical-align: middle; }
+.meter .bar { display: block; height: 100%; border-radius: 3px; background: var(--accent); opacity: .45; }
+.tag-table .often { color: var(--muted); max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-table .last { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag-table td.actions { width: 4.5rem; white-space: nowrap; text-align: right; }
+.tag-table td.actions .act { opacity: 0; }
+.tag-table tr:hover td.actions .act, .tag-table td.actions:focus-within .act { opacity: 1; }
+@media (max-width: 720px) { .tag-table .often, .tag-table th:nth-child(4), .tag-table .last, .tag-table th:nth-child(5) { display: none; } }
+
+/* Merge dialog */
+dialog.merge fieldset { border: 0; padding: 0; margin: 0 0 1rem; display: flex; flex-direction: column; gap: .25rem; }
+dialog.merge .choice { display: flex; align-items: center; gap: .6rem; padding: .4rem .6rem; border-radius: var(--radius-sm); cursor: pointer; }
+dialog.merge .choice:hover { background: var(--hover); }
+dialog.merge .choice:has(input:checked) { background: var(--select); }
+dialog.merge .choice input[type="radio"] { width: auto; margin: 0; }
+dialog.merge .choice .name { flex: 1; }
+dialog.merge .choice .n { color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+dialog.merge .choice.new input[type="text"] { flex: 1; }
+dialog.merge .summary { color: var(--fg); }
 
 /* Dialogs */
 dialog {

@@ -33,39 +33,53 @@ enum View {
   };
 }
 
-/// What the page shows, all of it in its URL: `?q=<search>&tag=<tag>&view=<view>`.
-/// Default values are left out of the URL.
+/// What the page shows, all of it in its URL:
+/// `?q=<search>&tag=<tag>&tag=<another>&view=<view>`. Default values are
+/// left out of the URL.
 final class Route {
-  const new({this.text = '', this.tag, this.view = View.all});
+  const new({this.text = '', this.tags = const [], this.view = View.all});
 
   /// Reads a page URL's query string ([search], with or without the `?`).
-  /// Unknown parameters and an unknown view are ignored.
+  /// Unknown parameters and an unknown view are ignored, and so are empty
+  /// and repeated tags.
   factory parse(String search) {
-    final params = Uri(query: search.startsWith('?') ? search.substring(1) : search).queryParameters;
-    final tag = params['tag']?.trim() ?? '';
-    return Route(text: params['q'] ?? '', tag: tag.isEmpty ? null : tag, view: View.parse(params['view']));
+    final params = Uri(query: search.startsWith('?') ? search.substring(1) : search).queryParametersAll;
+    final tags = {
+      for (final t in params['tag'] ?? const <String>[])
+        if (t.trim().isNotEmpty) t.trim(),
+    };
+    return Route(text: params['q']?.first ?? '', tags: tags.toList(), view: View.parse(params['view']?.first));
   }
 
   /// The search box's text.
   final String text;
 
-  /// The tag the list is narrowed to, if any.
-  final String? tag;
+  /// The tags the list is narrowed to, in the order they were picked: a
+  /// bookmark must have every one.
+  final List<String> tags;
   final View view;
 
   /// `?q=…&tag=…&view=…`, or an empty string for the default route.
   String toSearch() {
-    final params = {if (text.isNotEmpty) 'q': text, 'tag': ?tag, if (view != View.all) 'view': view.param};
+    final params = {
+      if (text.isNotEmpty) 'q': text,
+      if (tags.isNotEmpty) 'tag': tags,
+      if (view != View.all) 'view': view.param,
+    };
     return params.isEmpty ? '' : '?${Uri(queryParameters: params).query}';
   }
 
-  Route copyWith({String? text, String? Function()? tag, View? view}) =>
-      Route(text: text ?? this.text, tag: tag == null ? this.tag : tag(), view: view ?? this.view);
+  Route copyWith({String? text, List<String>? tags, View? view}) =>
+      Route(text: text ?? this.text, tags: tags ?? this.tags, view: view ?? this.view);
+
+  /// Whether [other] narrows to the same tags, in the same order.
+  bool sameTags(Route other) => tags.length == other.tags.length && tags.indexed.every((e) => other.tags[e.$1] == e.$2);
 
   /// The bookmarks this route lists, one page of [limit] from [offset].
   BookmarkQuery query({int limit = BookmarkQuery.defaultLimit, int offset = 0}) => BookmarkQuery(
     text: text,
-    tags: [?tag],
+    tags: tags,
+    tagMatch: tags.length > 1 ? TagMatch.all : TagMatch.any, // the same for one tag
     state: view == View.trash ? BookmarkState.deleted : BookmarkState.active,
     toRead: view == View.toRead ? true : null,
     favorite: view == View.favorites ? true : null,

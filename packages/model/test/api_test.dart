@@ -139,7 +139,7 @@ void main() {
   });
 
   test('Stats round-trips', () {
-    const stats = Stats(active: 5, toRead: 1, favorites: 2, invalid: 3, trash: 4);
+    const stats = Stats(active: 5, toRead: 1, favorites: 2, invalid: 3, trash: 4, untagged: 6);
     expect(Stats.fromJson(stats.toJson()).toJson(), stats.toJson());
     expect(() => Stats.fromJson({'active': 1}), throwsFormatException);
   });

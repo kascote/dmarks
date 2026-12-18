@@ -61,7 +61,10 @@ void main() {
     expect(server.log, isEmpty);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     await pumpQueue();
-    expect(server.log, ['GET /api/bookmarks?q=dar&sort=relevance']);
+    expect(
+      server.log,
+      unorderedEquals(['GET /api/bookmarks?q=dar&sort=relevance', 'GET /api/bookmarks/tags?q=dar&sort=relevance']),
+    );
     expect(ids(), [1]);
   });
 
@@ -185,6 +188,26 @@ void main() {
     expect(ids(), [1]);
   });
 
+  test('merge and delete several tags; the picked tag follows', () async {
+    make([
+      mark(1, tags: ['a', 'b']),
+      mark(2, tags: ['c']),
+      mark(3, tags: ['d']),
+    ]).start(const Route(tags: ['b']));
+    await pumpQueue();
+    expect(await state.mergeTags(['a', 'b', 'c'], 'Z'), isTrue);
+    await pumpQueue();
+    expect(state.route.value.tags, ['z']);
+    expect([for (final t in state.tags.value) t.name], ['d', 'z']);
+    expect(ids(), [2, 1]);
+    expect(await state.deleteTags(['z', 'd']), isTrue);
+    await pumpQueue();
+    expect(state.route.value.tags, isEmpty);
+    expect(state.tags.value, isEmpty);
+    expect(await state.deleteTags(['gone']), isFalse);
+    expect(state.notice.value!.error, isTrue);
+  });
+
   test('save replaces the bookmark; a conflict is thrown for the form', () async {
     make([mark(1), mark(2)]).start(const Route());
     await pumpQueue();
@@ -195,34 +218,53 @@ void main() {
     await expectLater(state.save(b, conflict), throwsA(isA<ApiException>()));
   });
 
-  test('filterByTag keeps the view, except from the tags view', () async {
+  test('each tag picked narrows the list in its view; drop widens it again', () async {
     make([
-      mark(1, tags: ['a'], toRead: true),
-      mark(2, tags: ['a']),
+      mark(1, tags: ['a', 'b'], toRead: true),
+      mark(2, tags: ['a'], toRead: true),
+      mark(3, tags: ['a', 'b']),
     ]).start(const Route(view: View.toRead));
-    state.filterByTag('a');
     await pumpQueue();
+    expect([for (final t in state.shownTags.value) (t.name, t.count)], [('a', 2), ('b', 1)]);
+    state.pickTag('a');
+    await pumpQueue();
+    expect(ids(), [2, 1]);
+    state.pickTag('b');
+    await pumpQueue();
+    expect(state.route.value.tags, ['a', 'b']);
+    expect(state.route.value.view, View.toRead);
     expect(ids(), [1]);
+    expect([for (final t in state.shownTags.value) (t.name, t.count)], [('a', 1), ('b', 1)]);
+    state.pickTag('b');
+    expect(state.route.value.tags, ['a', 'b'], reason: 'a tag is picked once');
+    state.dropTag('a');
+    await pumpQueue();
+    expect(state.route.value.tags, ['b']);
+    expect(ids(), [1]);
+
     state
-      ..go(const Route(view: View.tags))
-      ..filterByTag('a');
-    expect(state.route.value.view, View.all);
+      ..go(const Route(view: View.tags, tags: ['b']))
+      ..pickTag('a');
+    expect(state.route.value.view, View.all, reason: 'off a list, a tag starts one');
+    expect(state.route.value.tags, ['a']);
+    await pumpQueue();
+    state.go(const Route(view: View.tags));
+    await pumpQueue();
+    expect(state.shownTags.value, isEmpty);
   });
 
   test('renaming the filtered tag follows it', () async {
     make([
       mark(1, tags: ['old']),
-    ]).start(const Route(tag: 'old'));
+    ]).start(const Route(tags: ['x', 'old']));
     await pumpQueue();
     await state.renameTag('old', ' New ');
     await pumpQueue();
-    expect(state.route.value.tag, 'new');
-    expect(state.items.value.single.tags, ['new']);
+    expect(state.route.value.tags, ['x', 'new'], reason: 'in the same place');
     expect(state.tags.value.single.name, 'new');
     await state.deleteTag('new');
     await pumpQueue();
-    expect(state.route.value.tag, isNull);
-    expect(state.tags.value, isEmpty);
+    expect(state.route.value.tags, ['x']);
   });
 
   test('the tags view loads no bookmarks', () async {

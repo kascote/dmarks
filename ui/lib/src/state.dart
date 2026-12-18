@@ -60,6 +60,10 @@ class AppState {
   /// Every tag with its count, for autocomplete and the tags view.
   final tags = Signal<List<Tag>>(const []);
 
+  /// The tags on the bookmarks [route] matches (all of them, not only
+  /// [items]), with how many of those have each, most first.
+  final shownTags = Signal<List<Tag>>(const []);
+
   final notice = Signal<Notice?>(null);
 
   /// Whether more bookmarks match than [items] holds.
@@ -102,11 +106,18 @@ class AppState {
     unawaited(_load());
   }
 
-  /// Narrows the list to [tag] (or widens it again with `null`), in the
-  /// current view, or in all bookmarks from a page that is not a list.
-  void filterByTag(String? tag) {
+  /// Narrows the list further, to bookmarks that also have [tag]. From a
+  /// page that is not a list, it shows every bookmark with [tag].
+  void pickTag(String tag) {
     final r = route.peek();
-    go(r.copyWith(tag: () => tag, view: r.view.listsBookmarks ? null : View.all));
+    if (!r.view.listsBookmarks) return go(Route(text: r.text, tags: [tag]));
+    if (!r.tags.contains(tag)) go(r.copyWith(tags: [...r.tags, tag]));
+  }
+
+  /// Widens the list again: [tag] no longer narrows it.
+  void dropTag(String tag) {
+    final r = route.peek();
+    if (r.tags.contains(tag)) go(r.copyWith(tags: [...r.tags]..remove(tag)));
   }
 
   /// Loads the list for the current route again. The selected bookmark
@@ -161,17 +172,48 @@ class AppState {
   }
 
   /// Renames tag [from] to [to] (merging with [to] if it exists).
-  Future<void> renameTag(String from, String to) => _tagChange(() => api.renameTag(from, to), () {
+  Future<bool> renameTag(String from, String to) => _tagChange(() => api.renameTag(from, to), () {
     final name = normalizeTag(to);
-    if (route.peek().tag == from) route.value = route.peek().copyWith(tag: () => name);
+    _retag({from}, name);
     _notify(Notice('Renamed “$from” to “$name”'));
   });
 
   /// Removes tag [name] from every bookmark.
-  Future<void> deleteTag(String name) => _tagChange(() => api.deleteTag(name), () {
-    if (route.peek().tag == name) route.value = route.peek().copyWith(tag: () => null);
+  Future<bool> deleteTag(String name) => _tagChange(() => api.deleteTag(name), () {
+    _retag({name}, null);
     _notify(Notice('Deleted tag “$name”'));
   });
+
+  /// Merges every tag of [names] into [into]: one of them, or a new name.
+  /// Completes with whether it worked; throws [InvalidTag] for a bad [into].
+  Future<bool> mergeTags(List<String> names, String into) {
+    final name = normalizeTag(into);
+    return _tagChange(
+      () async {
+        for (final from in names) {
+          if (from != name) await api.renameTag(from, name);
+        }
+      },
+      () {
+        _retag(names.toSet(), name);
+        _notify(Notice('Merged ${names.length} tags into “$name”'));
+      },
+    );
+  }
+
+  /// Removes every tag of [names] from every bookmark. Completes with
+  /// whether it worked.
+  Future<bool> deleteTags(List<String> names) => _tagChange(
+    () async {
+      for (final name in names) {
+        await api.deleteTag(name);
+      }
+    },
+    () {
+      _retag(names.toSet(), null);
+      _notify(Notice(names.length == 1 ? 'Deleted tag “${names.single}”' : 'Deleted ${names.length} tags'));
+    },
+  );
 
   /// Loads [stats] and [tags] again; a failure leaves them as they were.
   void refreshCounts() {
@@ -196,12 +238,16 @@ class AppState {
     final cancel = _cancel = Completer<void>();
     final generation = ++_generation;
     final r = route.peek();
-    if (!r.view.listsBookmarks) return _settle(r, const [], 0);
+    if (!r.view.listsBookmarks) return _settle(r, const Page([], 0), const []);
 
     loading.value = true;
     try {
-      final page = await api.bookmarks(r.query(limit: pageSize), cancel: cancel.future);
-      if (generation == _generation) _settle(r, page.items, page.total);
+      final query = r.query(limit: pageSize);
+      // Both in flight at once; an error of the second waits for its turn.
+      final tagsOf = api.tagsOf(query, cancel: cancel.future)..ignore();
+      final page = await api.bookmarks(query, cancel: cancel.future);
+      final shown = await tagsOf;
+      if (generation == _generation) _settle(r, page, shown);
     } on Cancelled {
       return;
     } on ApiException catch (e) {
@@ -209,13 +255,15 @@ class AppState {
     }
   }
 
-  void _settle(Route r, List<Bookmark> items, int total) {
+  void _settle(Route r, Page<Bookmark> page, List<Tag> shown) {
+    final items = page.items;
     final again = r.toSearch() == _shown;
     _shown = r.toSearch();
     batch(() {
       selected.value = _selectionIn(items, again: again);
       this.items.value = items;
-      this.total.value = total;
+      total.value = page.total;
+      shownTags.value = shown;
       loadError.value = null;
       loading.value = false;
       _cancel = null;
@@ -261,17 +309,35 @@ class AppState {
     }
   }
 
-  Future<void> _tagChange(Future<void> Function() call, void Function() then) async {
+  /// Runs [call], a change to tags, then [then]; on failure says why. Either
+  /// way the counts and tags are loaded again, as a change of several tags
+  /// may have half happened.
+  Future<bool> _tagChange(Future<void> Function() call, void Function() then) async {
     try {
       await call();
       then();
-      refreshCounts();
       if (route.peek().view != View.tags) await reload();
+      return true;
     } on ApiException catch (e) {
       _notify(Notice(e.message, error: true));
     } on InvalidTag catch (e) {
       _notify(Notice(e.message, error: true));
+    } finally {
+      refreshCounts();
     }
+    return false;
+  }
+
+  /// After tags [gone] were renamed to [to] (or deleted, with `null`), the
+  /// route narrows by the new name instead (or no longer by them).
+  void _retag(Set<String> gone, String? to) {
+    final r = route.peek();
+    if (!r.tags.any(gone.contains)) return;
+    final tags = {
+      for (final t in r.tags)
+        if (!gone.contains(t)) t else ?to,
+    }.toList();
+    route.value = r.copyWith(tags: tags);
   }
 
   void _replace(Bookmark b) {

@@ -13,7 +13,7 @@ void main() {
   test('describeCount says how many and in what order', () {
     expect(describeCount(const Route(), 0), '');
     expect(describeCount(const Route(), 1), '1 bookmark, newest first');
-    expect(describeCount(const Route(tag: 'dev'), 1234), '1,234 bookmarks, newest first');
+    expect(describeCount(const Route(tags: ['dev']), 1234), '1,234 bookmarks, newest first');
     expect(describeCount(const Route(text: 'dart'), 1), '1 match, best first');
     expect(describeCount(const Route(text: 'dart'), 3), '3 matches, best first');
     expect(describeCount(const Route(view: View.trash), 2), '2 bookmarks, last deleted first');
@@ -21,19 +21,46 @@ void main() {
 
   test('describeCut says the list is cut short, and how to narrow it', () {
     expect(describeCut(const Route(), 50, 1284), 'The newest 50 of 1,284. Search or pick a tag to narrow it.');
-    expect(describeCut(const Route(tag: 'dev'), 50, 60), 'The newest 50 of 60. Search to narrow it.');
+    expect(describeCut(const Route(tags: ['dev']), 50, 60), 'The newest 50 of 60. Search to narrow it.');
     expect(
       describeCut(const Route(text: 'a'), 50, 312),
       'The best 50 of 312 matches. Add words or pick a tag to narrow it.',
     );
     expect(
-      describeCut(const Route(text: 'a', tag: 'dev'), 50, 51),
+      describeCut(const Route(text: 'a', tags: ['dev']), 50, 51),
       'The best 50 of 51 matches. Add words to narrow it.',
     );
     expect(
       describeCut(const Route(view: View.trash), 50, 80),
       'The last 50 deleted of 80. Search or pick a tag to narrow it.',
     );
+  });
+
+  test('sidebarTags puts the picked first, then the rest that match, most used first', () {
+    const source = [Tag('a', 3), Tag('b', 5), Tag('ab', 3), Tag('c', 1)];
+    List<String> names(List<Tag> tags) => [for (final t in tags) t.name];
+    expect(names(sidebarTags(source, const [], '')), ['b', 'a', 'ab', 'c']);
+    expect(names(sidebarTags(source, const ['c', 'gone'], 'a')), ['c', 'gone', 'a', 'ab']);
+    expect(sidebarTags(source, const ['gone'], '').first.count, 0);
+  });
+
+  test('describeMerge says what goes away', () {
+    expect(
+      describeMerge(['dart', 'dartlang'], 'dart'),
+      'Bookmarks tagged “dartlang” get “dart” instead, and “dartlang” goes away.',
+    );
+    expect(
+      describeMerge(['a', 'b', 'c'], 'new'),
+      'Bookmarks tagged “a”, “b” or “c” get “new” instead, and those tags go away.',
+    );
+  });
+
+  test('describeTags counts tags, bookmarks and the untagged', () {
+    expect(describeTags(1, null), '1 tag');
+    const stats = Stats(active: 85, toRead: 0, favorites: 0, invalid: 0, trash: 0, untagged: 12);
+    expect(describeTags(43, stats), '43 tags on 85 bookmarks · 12 have none');
+    const none = Stats(active: 1, toRead: 0, favorites: 0, invalid: 0, trash: 0, untagged: 0);
+    expect(describeTags(2, none), '2 tags on 1 bookmark');
   });
 
   test('formatDate leaves out the current year', () {
