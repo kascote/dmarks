@@ -5,6 +5,7 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
+import 'alike_view.dart';
 import 'format.dart';
 import 'icons.dart';
 import 'merge_dialog.dart';
@@ -22,8 +23,9 @@ typedef _Sort = ({_By by, bool down});
 /// together). A tag's name shows its bookmarks; its buttons rename it
 /// (onto an existing name, the two merge) or delete it, after asking
 /// through [prompt]. Checked tags can be merged, through [merge], or
-/// deleted together.
-Dispose mountTags(Element root, AppState state, Prompt prompt, MergeDialog merge) {
+/// deleted together. Above the table, tags that look alike can be merged
+/// in a click ([mountAlike], which keeps what is not alike in [storage]).
+Dispose mountTags(Element root, AppState state, Prompt prompt, MergeDialog merge, {Storage? storage}) {
   final sort = Signal<_Sort>((by: _By.name, down: false));
   final picked = Signal<Set<String>>(const {});
   final summary = el<HTMLElement>('p', classes: ['count']);
@@ -32,6 +34,7 @@ Dispose mountTags(Element root, AppState state, Prompt prompt, MergeDialog merge
   final head = _head(all);
   final body = el<HTMLElement>('tbody');
   final empty = el<HTMLElement>('p', classes: ['empty']);
+  final alike = el<HTMLElement>('section', classes: ['alike'], attrs: {'aria-label': 'Tags that look alike'});
   replaceChildren(root, [
     el(
       'header',
@@ -41,6 +44,7 @@ Dispose mountTags(Element root, AppState state, Prompt prompt, MergeDialog merge
         summary,
       ],
     ),
+    alike,
     el('table', classes: ['tag-table'], attrs: {'aria-label': 'Tags'}, children: [head, body]),
     empty,
     bar,
@@ -57,6 +61,7 @@ Dispose mountTags(Element root, AppState state, Prompt prompt, MergeDialog merge
   Dispose act(String selector, void Function(String name) run) =>
       delegate(body, 'click', selector, (_, b) => run(_name(b)));
   return (Disposer()
+        ..add(mountAlike(alike, state, storage: storage))
         ..add(bindText(computed(() => describeTags(state.tags.value.length, state.stats.value)), summary))
         ..add(effect(() => _renderRows(body, shown.value, untracked(() => picked.value))))
         ..add(effect(() => _markPicked(body, all, picked.value)))

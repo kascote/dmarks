@@ -74,7 +74,10 @@ The UI is for finding and opening bookmarks first:
 - Edit a bookmark's title, description, URL and tags. The tags page is a
   table of every tag with its bookmarks, the tags most often with it and when
   it was last used, sortable by each; rename or delete a tag there, or check
-  several to merge them into one name or delete them together. A deleted
+  several to merge them into one name or delete them together. Above the
+  table it lists tags that look alike (`tool` and `tools`, `js` and
+  `javascript`, `node.js` and `nodejs`) with a button to merge each group,
+  or to say they are not the same, which this browser remembers. A deleted
   bookmark can be brought back with Undo, or later from the trash.
 
 **Search from the address bar.** `http://localhost:8080/?q=` followed by the

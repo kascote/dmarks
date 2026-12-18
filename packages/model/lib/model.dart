@@ -4,6 +4,7 @@
 /// can import it.
 library;
 
+export 'src/alike.dart';
 export 'src/api.dart';
 export 'src/bookmark.dart';
 export 'src/bulk.dart';

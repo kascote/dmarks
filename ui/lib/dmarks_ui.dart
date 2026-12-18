@@ -7,6 +7,7 @@ library;
 
 export 'src/add.dart' show AddForm, AddPhase, AddRequest, AddState, mergeForm;
 export 'src/add_view.dart' show mountAdd;
+export 'src/alike_view.dart' show mountAlike, notAlikeKey;
 export 'src/api.dart' show Api, ApiException, ApiRequest, Cancelled, Reply, Send;
 export 'src/app.dart' show mountApp, mountStatus;
 export 'src/bookmarklet.dart' show bookmarklet, maxSelection;

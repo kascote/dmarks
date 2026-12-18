@@ -613,7 +613,7 @@ void main() {
       scope
         ..add(prompt.dispose)
         ..add(merge.dispose)
-        ..add(mountTags(view, state, prompt, merge));
+        ..add(mountTags(view, state, prompt, merge, storage: window.sessionStorage));
     }
 
     List<String> names() => [
@@ -622,6 +622,97 @@ void main() {
     HTMLElement row(String tag) =>
         $$<HTMLElement>('.tag-table tbody tr', within: root).firstWhere((r) => r.getAttribute('data-tag') == tag);
     void check(String tag) => click(row(tag).querySelector('input.pick')!);
+
+    group('look-alikes', () {
+      setUp(() => window.sessionStorage.removeItem(notAlikeKey));
+      final alike = [
+        mark(1, tags: ['js', 'tools']),
+        mark(2, tags: ['tools', 'javascript']),
+        mark(3, tags: ['tool', 'javascript']),
+        mark(4, tags: ['rust']),
+      ];
+      HTMLElement section() => $<HTMLElement>('section.alike', within: root);
+      List<List<String>> groups() => [
+        for (final li in $$<HTMLElement>('.alike-groups li', within: root))
+          [for (final b in $$<HTMLElement>('button.alike-tag', within: li)) b.dataset['tag']],
+      ];
+      HTMLElement group(String tag) =>
+          $<HTMLElement>('.alike-groups button.alike-tag[data-tag="$tag"]', within: root).closest('li')! as HTMLElement;
+
+      test('groups the tags that look alike, the most used first (then by name), and why', () async {
+        await mount(alike);
+        expect(section().hidden, isFalse);
+        expect(groups(), [
+          ['javascript', 'js'],
+          ['tools', 'tool'],
+        ]);
+        expect($<HTMLElement>('.alike-head .n', within: root).textContent, '2 groups');
+        expect(
+          [for (final w in $$<HTMLElement>('.alike-groups .why', within: root)) w.textContent],
+          ['other name', 'plural'],
+        );
+        expect($<HTMLElement>('button.merge', within: group('tools')).textContent, 'Merge into tools');
+        state.type('jav');
+        await pumpQueue();
+        expect(groups(), [
+          ['javascript', 'js'],
+        ], reason: 'the search narrows them too');
+      });
+
+      test('merge goes into the most used, or the one clicked', () async {
+        await mount(alike);
+        click($('button.alike-tag[data-tag="js"]', within: root));
+        final js = group('js');
+        expect($<HTMLElement>('button.merge', within: js).textContent, 'Merge into js');
+        expect($<HTMLElement>('button.alike-tag[data-tag="js"]', within: js).getAttribute('aria-pressed'), 'true');
+        click($('button.merge', within: js));
+        await pumpQueue();
+        expect(
+          [server[1].tags, server[2].tags, server[3].tags],
+          [
+            ['js', 'tools'],
+            ['js', 'tools'],
+            ['js', 'tool'],
+          ],
+        );
+        expect(groups(), [
+          ['tools', 'tool'],
+        ]);
+        click($('button.merge', within: group('tools')));
+        await pumpQueue();
+        expect(server[3].tags, ['js', 'tools']);
+        expect(section().hidden, isTrue);
+      });
+
+      test('Not the same hides a group, and is remembered', () async {
+        await mount(alike);
+        click($('button.dismiss', within: group('tool')));
+        expect(groups(), [
+          ['javascript', 'js'],
+        ]);
+        expect(window.sessionStorage.getItem(notAlikeKey), r'["tool\ntools"]');
+        scope.dispose();
+        scope = Disposer();
+        replaceChildren(root, const []);
+        await mount(alike);
+        expect(groups(), [
+          ['javascript', 'js'],
+        ]);
+      });
+
+      test('past five groups, the rest wait behind Show more', () async {
+        await mount([
+          for (final (i, w) in ['book', 'game', 'note', 'link', 'font', 'icon', 'song'].indexed)
+            mark(i + 1, tags: [w, '${w}s']),
+        ]);
+        expect(groups(), hasLength(5));
+        final more = $<HTMLElement>('.alike .more', within: root);
+        expect(more.textContent, 'Show 2 more groups');
+        click(more);
+        expect(groups(), hasLength(7));
+        expect(more.hidden, isTrue);
+      });
+    });
 
     test('a table of tags by name, with their bookmarks, company and last use', () async {
       await mount([
