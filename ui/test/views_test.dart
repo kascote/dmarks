@@ -73,6 +73,7 @@ void main() {
       expect(titles(), ['bücher.example', '<b>bold</b>']);
       expect(root.querySelector('b'), isNull);
       expect(root.querySelector('img'), isNull);
+      expect(root.querySelector('.desc')!.getAttribute('title'), '<img src=x onerror=alert(1)>');
       expect($<HTMLElement>('.count', within: root).textContent, '2 bookmarks, newest first');
       expect($<HTMLElement>('.list-head h1', within: root).textContent, 'All bookmarks');
       final link = $<HTMLAnchorElement>('.title', within: root);
@@ -90,7 +91,11 @@ void main() {
       expect(site.getAttribute('title'), 'www.example.com/a/b?c=1');
       expect([for (final t in $$<HTMLElement>('.meta button.tag', within: row)) t.textContent], ['dev', 'web']);
       expect(row.querySelector('.line time'), isNotNull);
-      expect(row.querySelector('.line .actions button.favorite'), isNotNull);
+      expect(
+        [for (final b in $$<HTMLElement>('.line .actions button', within: row)) b.getAttribute('data-action')],
+        ['delete', 'edit', 'toread', 'favorite'],
+        reason: 'trash is furthest from the marks by the date',
+      );
     });
 
     test('shows the dead-link reason and the redirect suggestion', () async {

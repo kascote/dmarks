@@ -268,7 +268,8 @@ HTMLElement bookmarkRow(Bookmark b) {
             ],
           ),
           el('div', classes: ['meta'], children: _meta(b)),
-          if (b.description.trim().isNotEmpty) el('p', classes: ['desc'], text: b.description),
+          if (b.description.trim().isNotEmpty)
+            el('p', classes: ['desc'], attrs: {'title': b.description}, text: b.description),
           if (check != null) el('p', classes: ['check'], text: check),
           if (b.redirectUrl case final String to) _redirect(to),
         ],
@@ -294,11 +295,14 @@ HTMLElement _redirect(String to) => el(
   ],
 );
 
+/// The row's buttons, trash first so it sits furthest from the favorite
+/// and to-read marks by the date. They keep their places on hover: the
+/// ones not shown take their room, so the pointer never lands on another.
 List<Node> _buttons(Bookmark b) => [
-  _button('favorite', b.favorite ? 'Unfavorite (f)' : 'Favorite (f)', Icon.star, pressed: b.favorite),
-  _button('toread', b.toRead ? 'Mark as read (t)' : 'Read later (t)', Icon.clock, pressed: b.toRead),
-  _button('edit', 'Edit (e)', Icon.pencil),
   _button('delete', 'Move to trash (d)', Icon.trash),
+  _button('edit', 'Edit (e)', Icon.pencil),
+  _button('toread', b.toRead ? 'Mark as read (t)' : 'Read later (t)', Icon.clock, pressed: b.toRead),
+  _button('favorite', b.favorite ? 'Unfavorite (f)' : 'Favorite (f)', Icon.star, pressed: b.favorite),
 ];
 
 HTMLElement _restoreButton() => _button('restore', 'Restore (r)', Icon.restore);
