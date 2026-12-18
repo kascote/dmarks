@@ -258,6 +258,81 @@ void main() {
       await fails(send('GET', '/api/bookmarks/tags?nope=1'), 400);
     });
 
+    test('bulk changes by ids or by query', () async {
+      final a = await add('https://a.example/', tags: ['a']);
+      final b = await add('https://b.example/', tags: ['a', 'b']);
+      expect(
+        await json(
+          await send(
+            'POST',
+            '/api/bookmarks/bulk',
+            body: {
+              'query': {
+                'tag': ['a'],
+              },
+              'addTags': ['c'],
+              'removeTags': ['a'],
+              'toRead': true,
+            },
+          ),
+        ),
+        {
+          'ids': [b, a],
+        },
+      );
+      final got = await ok(send('GET', '/api/bookmarks/$b'));
+      expect(got['tags'], ['b', 'c']);
+      expect(got['toRead'], isTrue);
+      expect(
+        await json(
+          await send(
+            'POST',
+            '/api/bookmarks/bulk',
+            body: {
+              'ids': [a],
+              'trash': true,
+            },
+          ),
+        ),
+        {
+          'ids': [a],
+        },
+      );
+      await fails(send('POST', '/api/bookmarks/bulk', body: {'trash': true}), 400);
+      await fails(
+        send(
+          'POST',
+          '/api/bookmarks/bulk',
+          body: {
+            'ids': [a],
+            'query': <String, Object?>{},
+          },
+        ),
+        400,
+      );
+      await fails(
+        send(
+          'POST',
+          '/api/bookmarks/bulk',
+          body: {
+            'query': {'tag': 'a'},
+          },
+        ),
+        400,
+      );
+      await fails(
+        send(
+          'POST',
+          '/api/bookmarks/bulk',
+          body: {
+            'ids': [999],
+            'trash': true,
+          },
+        ),
+        404,
+      );
+    });
+
     Future<List<Map<String, Object?>>> tagList() async => [
       for (final t in (await json(await send('GET', '/api/tags')))! as List<Object?>) t! as Map<String, Object?>,
     ];

@@ -6,6 +6,7 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
+import 'bulk_bar.dart';
 import 'format.dart';
 import 'icons.dart';
 import 'route.dart';
@@ -18,25 +19,36 @@ import 'state.dart';
 /// narrows the list. Clicking a tag picks it; the row buttons toggle,
 /// edit, delete and restore ([onEdit] opens the editor).
 ///
+/// Each row has a box to check it (shift-click checks a range); while any
+/// are checked, a bar at the foot acts on them all ([onRetag] asks how to
+/// change their tags).
+///
 /// The list is one stop for Tab: the selected row, then its links and
 /// buttons. Focus on a row selects it; while focus is in the list it
 /// follows the selection, and it comes back to the selected row when a
 /// redraw or a closing dialog would leave it nowhere.
 ///
 /// Every text from a bookmark goes in as text, never as markup.
-Dispose mountList(Element root, AppState state, {required void Function(Bookmark) onEdit}) {
+Dispose mountList(
+  Element root,
+  AppState state, {
+  required void Function(Bookmark) onEdit,
+  required void Function() onRetag,
+}) {
   final title = el<HTMLElement>('div', classes: ['list-title']);
   final count = el<HTMLElement>('p', classes: ['count'], attrs: {'aria-live': 'polite'});
   final error = el<HTMLElement>('p', classes: ['error'], attrs: {'role': 'alert'});
   final list = el<HTMLElement>('ol', classes: ['list'], attrs: {'aria-label': 'Bookmarks'});
   final empty = el<HTMLElement>('p', classes: ['empty']);
   final cut = el<HTMLElement>('p', classes: ['cut']);
+  final bar = el<HTMLElement>('div', classes: ['selection', 'bulk']);
   replaceChildren(root, [
     el('header', classes: ['list-head'], children: [title, count]),
     error,
     list,
     empty,
     cut,
+    bar,
   ]);
 
   final countText = computed(() => describeCount(state.route.value, state.total.value));
@@ -54,7 +66,16 @@ Dispose mountList(Element root, AppState state, {required void Function(Bookmark
         ..add(bindText(emptyText, empty))
         ..add(effect(() => setBoolAttr(empty, 'hidden', emptyText.value.isEmpty)))
         ..add(bindClass(state.loading, root, 'loading'))
-        ..add(effect(() => _renderRows(list, state.items.value, untracked(() => state.selected.value))))
+        ..add(
+          effect(() {
+            _renderRows(list, state.items.value, untracked(() => state.selected.value));
+            _markChecked(list, untracked(() => state.checks.ids.value));
+          }),
+        )
+        ..add(effect(() => _markChecked(list, state.checks.ids.value)))
+        ..add(bindClass(state.checks.any, list, 'checking'))
+        ..add(delegate(list, 'click', 'input.pick', (e, box) => _check(state, box, e as MouseEvent)))
+        ..add(mountBulkBar(bar, state, onRetag: onRetag))
         ..add(effect(() => _markSelected(list, state.selected.value)))
         ..add(delegate(title, 'click', 'button.untag', (_, b) => state.dropTag(b.getAttribute('data-tag')!)))
         ..add(delegate(list, 'click', '.row', (_, row) => state.select(_idOf(row))))
@@ -152,7 +173,7 @@ void _markSelected(HTMLElement list, int selected, {bool scroll = true}) {
 void _setTabStop(Element row, bool on) {
   final index = on ? '0' : '-1';
   row.setAttribute('tabindex', index);
-  final controls = row.querySelectorAll('a, button');
+  final controls = row.querySelectorAll('a, button, input');
   for (var i = 0; i < controls.length; i++) {
     (controls.item(i)! as Element).setAttribute('tabindex', index);
   }
@@ -176,6 +197,28 @@ void _refocus(HTMLElement list, EventTarget? dialog) {
 }
 
 BookmarkId _idOf(Element row) => BookmarkId(int.parse(row.getAttribute('data-id')!));
+
+/// Ticks the box of each [checked] row.
+void _markChecked(HTMLElement list, Set<BookmarkId> checked) {
+  final rows = list.children;
+  for (var i = 0; i < rows.length; i++) {
+    final row = rows.item(i)!;
+    final on = checked.contains(_idOf(row));
+    toggleClass(row, 'checked', on);
+    (row.querySelector('input.pick')! as HTMLInputElement).checked = on;
+  }
+}
+
+/// A click on a row's box checks it or unchecks it; with Shift, it checks
+/// the rows from the last one clicked.
+void _check(AppState state, Element box, MouseEvent e) {
+  final id = _idOf(box.closest('.row')!);
+  if (e.shiftKey) {
+    state.checks.extendTo(id);
+  } else {
+    state.checks.toggle(id);
+  }
+}
 
 void _act(AppState state, Element button, void Function(Bookmark) onEdit) {
   final row = button.closest('.row');
@@ -206,6 +249,11 @@ HTMLElement bookmarkRow(Bookmark b) {
     classes: ['row', if (b.isInvalid) 'invalid'],
     attrs: {'data-id': '${b.id.value}'},
     children: [
+      el(
+        'input',
+        classes: ['pick'],
+        attrs: {'type': 'checkbox', 'data-control': 'pick', 'aria-label': 'Check “${displayTitle(b)}”'},
+      ),
       el(
         'div',
         classes: ['body'],

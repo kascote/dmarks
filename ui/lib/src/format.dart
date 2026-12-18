@@ -76,6 +76,23 @@ String describeMerge(List<String> names, String keep) {
   return 'Bookmarks tagged $which get “$keep” instead, and $end.';
 }
 
+/// What a change of tags on many bookmarks does, for the tags dialog:
+/// `adds` and `removes` pair each tag with how many bookmarks it goes on or
+/// comes off. `Adds “db” to 5 and “internals” to 6. Removes “old” from 1.`
+String describeRetag(List<(String, int)> adds, List<(String, int)> removes) {
+  String list(List<(String, int)> parts, String word) {
+    final each = [for (final (tag, n) in parts) '“$tag” $word ${formatCount(n)}'];
+    return each.length == 1 ? each.single : '${each.sublist(0, each.length - 1).join(', ')} and ${each.last}';
+  }
+
+  final adding = adds.where((a) => a.$2 > 0).toList();
+  final removing = removes.where((r) => r.$2 > 0).toList();
+  return [
+    if (adding.isNotEmpty) 'Adds ${list(adding, 'to')}.',
+    if (removing.isNotEmpty) 'Removes ${list(removing, 'from')}.',
+  ].join(' ');
+}
+
 /// The tags page's line under its heading: `43 tags on 85 bookmarks · 12
 /// have none`.
 String describeTags(int tags, Stats? stats) {

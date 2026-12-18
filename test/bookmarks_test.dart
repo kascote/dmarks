@@ -188,6 +188,35 @@ void main() {
       expect(counts(const BookmarkQuery(state: BookmarkState.deleted)), [('x', 1), ('z', 1)]);
     });
 
+    test('bulk changes the bookmarks with ids, or all a query matches, all or none', () {
+      final a = add('https://a.example/', tags: ['x', 'old']);
+      final b = add('https://b.example/', tags: ['x']);
+      final c = add('https://c.example/', tags: ['y']);
+      final changed = marks.bulk(
+        BulkEdit.ids([a.id, b.id], const BulkChange(addTags: [' New '], removeTags: ['OLD'], favorite: true)),
+      );
+      expect(changed, [a.id, b.id]);
+      expect(
+        [marks.get(a.id).tags, marks.get(b.id).tags],
+        [
+          ['new', 'x'],
+          ['new', 'x'],
+        ],
+      );
+      expect([marks.get(a.id).favorite, marks.get(c.id).favorite], [true, false]);
+
+      const query = BulkEdit.query(BookmarkQuery(tags: ['x'], limit: 1), BulkChange(trash: true));
+      expect(marks.bulk(query).toSet(), {a.id, b.id}, reason: 'the limit does not count');
+      expect(marks.get(a.id).isDeleted, isTrue);
+      expect(marks.bulk(const BulkEdit.query(BookmarkQuery(), BulkChange(toRead: true))), [c.id]);
+
+      expect(
+        () => marks.bulk(BulkEdit.ids([c.id, const BookmarkId(999)], const BulkChange(addTags: ['z']))),
+        throwsA(isA<BookmarkNotFound>()),
+      );
+      expect(marks.get(c.id).tags, ['y'], reason: 'nothing changed');
+    });
+
     test('tags() says which tags go with each, most shared first, three at most', () {
       add('https://a.example/', tags: ['x', 'a', 'b', 'c', 'd']);
       add('https://b.example/', tags: ['x', 'd', 'c']);

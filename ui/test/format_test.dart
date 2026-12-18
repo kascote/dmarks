@@ -44,6 +44,15 @@ void main() {
     expect(sidebarTags(source, const ['gone'], '').first.count, 0);
   });
 
+  test('describeRetag says what each tag goes on and comes off', () {
+    expect(
+      describeRetag([('db', 5), ('internals', 6)], [('old', 1)]),
+      'Adds “db” to 5 and “internals” to 6. Removes “old” from 1.',
+    );
+    expect(describeRetag([('a', 1), ('b', 2), ('c', 1200)], []), 'Adds “a” to 1, “b” to 2 and “c” to 1,200.');
+    expect(describeRetag([('none', 0)], []), '');
+  });
+
   test('describeMerge says what goes away', () {
     expect(
       describeMerge(['dart', 'dartlang'], 'dart'),

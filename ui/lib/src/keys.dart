@@ -5,6 +5,7 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
+import 'route.dart';
 import 'state.dart';
 
 /// The keyboard map for the shortcuts overlay: groups of `(keys, what
@@ -32,6 +33,17 @@ const keyGroups = [
       ('r', 'Restore, in the trash'),
     ],
   ),
+  (
+    'Checked bookmarks',
+    [
+      ('x', 'Check or uncheck the selected one'),
+      ('⇧↓ ⇧↑', 'Check while moving'),
+      ('⌘/Ctrl A', 'Check every match'),
+      ('#', 'Change their tags'),
+      ('f t d r', 'As above, on all of them'),
+      ('Esc', 'Uncheck them all'),
+    ],
+  ),
 ];
 
 /// The keyboard: `/` searches; ↑/↓ (or j/k) move the selection, also from
@@ -39,6 +51,11 @@ const keyGroups = [
 /// e, f, t, d and r edit, favorite, mark to read, delete and restore it;
 /// Escape clears the search, then the picked tags one by one, last first,
 /// then leaves the field; `?` calls [help].
+///
+/// x checks the selected bookmark, Shift with ↑/↓ (or j/k) checks while
+/// moving, Ctrl/⌘ A checks every match. While any are checked, f, t, d
+/// and r act on all of them, # calls [retag], and Escape unchecks them
+/// first.
 ///
 /// Keys are read from [target] (default: the document). While a modal
 /// dialog is open none of them fire: the keys are the dialog's.
@@ -48,12 +65,23 @@ Dispose bindKeys(
   required void Function(Bookmark) open,
   required void Function(Bookmark) edit,
   required void Function() help,
+  required void Function() retag,
   EventTarget? target,
 }) {
   final keys = Shortcuts(target: target);
   void key(String chord, void Function() run, {bool repeat = false}) => keys.register(chord, run, repeat: repeat);
   void withCurrent(void Function(Bookmark) run) {
     if (state.current.peek() case final b?) run(b);
+  }
+
+  final checks = state.checks;
+  void checkedOr(void Function() all, void Function(Bookmark) one) => checks.any.peek() ? all() : withCurrent(one);
+  void extend(int delta) {
+    final from = state.current.peek();
+    if (from == null) return;
+    if (!checks.ids.peek().contains(from.id)) checks.toggle(from.id);
+    state.move(delta);
+    if (state.current.peek() case final to?) checks.extendTo(to.id);
   }
 
   void down() => state.move(1);
@@ -72,10 +100,31 @@ Dispose bindKeys(
   key('enter', () => withCurrent(open));
   key('o', () => withCurrent(open));
   key('e', () => withCurrent(edit));
-  key('f', () => withCurrent((b) => unawaited(state.toggleFavorite(b))));
-  key('t', () => withCurrent((b) => unawaited(state.toggleToRead(b))));
-  key('d', () => withCurrent((b) => b.isDeleted ? null : unawaited(state.delete(b))));
-  key('r', () => withCurrent((b) => b.isDeleted ? unawaited(state.restore(b)) : null));
+  key('f', () => checkedOr(() => unawaited(state.favoriteChecked()), (b) => unawaited(state.toggleFavorite(b))));
+  key('t', () => checkedOr(() => unawaited(state.toReadChecked()), (b) => unawaited(state.toggleToRead(b))));
+  key(
+    'd',
+    () => checkedOr(
+      () => _inTrash(state) ? null : unawaited(state.trashChecked()),
+      (b) => b.isDeleted ? null : unawaited(state.delete(b)),
+    ),
+  );
+  key(
+    'r',
+    () => checkedOr(
+      () => _inTrash(state) ? unawaited(state.restoreChecked()) : null,
+      (b) => b.isDeleted ? unawaited(state.restore(b)) : null,
+    ),
+  );
+  key('x', () => withCurrent((b) => checks.toggle(b.id)));
+  for (final chord in ['shift+arrowdown', 'shift+j']) {
+    key(chord, () => extend(1), repeat: true);
+  }
+  for (final chord in ['shift+arrowup', 'shift+k']) {
+    key(chord, () => extend(-1), repeat: true);
+  }
+  keys.register('mod+a', () => _listed(state) ? checks.checkEvery() : null, inTextFields: false);
+  key('#', () => checks.any.peek() ? retag() : null);
   key('?', help);
   key('escape', () => _escape(state, search));
 
@@ -106,9 +155,15 @@ void _searchKey(KeyboardEvent e, void Function() down, AppState state, void Func
 
 bool _hasModifier(KeyboardEvent e) => e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
 
+bool _inTrash(AppState state) => state.route.peek().view == View.trash;
+
+bool _listed(AppState state) => state.route.peek().view.listsBookmarks;
+
 void _escape(AppState state, HTMLInputElement search) {
   final route = state.route.peek();
-  if (route.text.isNotEmpty) {
+  if (state.checks.any.peek()) {
+    state.checks.clear();
+  } else if (route.text.isNotEmpty) {
     search.value = '';
     state.go(route.copyWith(text: ''));
   } else if (route.tags.isNotEmpty && route.view.listsBookmarks) {

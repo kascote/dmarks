@@ -27,8 +27,23 @@ List<String> titles() => [for (final a in $$<HTMLElement>('.row .title', within:
 
 void click(Element e) => (e as HTMLElement).click();
 
-void press(EventTarget target, String key) =>
-    target.dispatchEvent(KeyboardEvent('keydown', KeyboardEventInit(key: key, bubbles: true, cancelable: true)));
+void press(EventTarget target, String key, {bool shift = false, bool mod = false}) => target.dispatchEvent(
+  KeyboardEvent(
+    'keydown',
+    KeyboardEventInit(
+      key: key,
+      shiftKey: shift,
+      metaKey: mod && _mac,
+      ctrlKey: mod && !_mac,
+      bubbles: true,
+      cancelable: true,
+    ),
+  ),
+);
+
+final bool _mac = Shortcuts().mac;
+
+int retagged = 0;
 
 void main() {
   setUp(() {
@@ -45,8 +60,9 @@ void main() {
     final edited = <Bookmark>[];
     Future<void> mount(List<Bookmark> marks, {Route route = const Route()}) async {
       edited.clear();
+      retagged = 0;
       await setUpState(marks, route: route);
-      scope.add(mountList(root, state, onEdit: edited.add));
+      scope.add(mountList(root, state, onEdit: edited.add, onRetag: () => retagged++));
     }
 
     test('renders rows with page text as text, never markup', () async {
@@ -185,7 +201,7 @@ void main() {
       state = AppState(Api(server.send), pageSize: 2);
       scope
         ..add(state.dispose)
-        ..add(mountList(root, state, onEdit: (_) {}));
+        ..add(mountList(root, state, onEdit: (_) {}, onRetag: () {}));
       state.start(const Route());
       await pumpQueue();
       expect(titles(), hasLength(2));
@@ -203,6 +219,54 @@ void main() {
       expect($<HTMLElement>('.empty', within: root).textContent, 'The trash is empty.');
       await mount([mark(1)], route: const Route(text: 'zzz'));
       expect($<HTMLElement>('.empty', within: root).textContent, 'Nothing matches.');
+    });
+
+    test('a box checks its row, Shift checks a range; the bar acts on them all', () async {
+      await mount([for (var i = 1; i <= 4; i++) mark(i, favorite: i == 4)]);
+      HTMLInputElement box(int id) => $<HTMLInputElement>('.row[data-id="$id"] input.pick', within: root);
+      final bar = $<HTMLElement>('.selection.bulk', within: root);
+      expect(bar.hidden, isTrue);
+      click(box(4));
+      box(2).dispatchEvent(MouseEvent('click', MouseEventInit(shiftKey: true, bubbles: true, cancelable: true)));
+      List<String> checkedRows() => [for (final r in $$<HTMLElement>('.row.checked', within: root)) r.dataset['id']];
+      expect(checkedRows(), ['4', '3', '2']);
+      expect([box(4).checked, box(1).checked], [true, false]);
+      expect(bar.hidden, isFalse);
+      expect($<HTMLElement>('strong', within: bar).textContent, '3 checked');
+      final every = $<HTMLElement>('button.every', within: bar);
+      expect((every.hidden, every.textContent), (false, 'Check all 4'));
+      final favorite = $<HTMLElement>('button.favorite', within: bar);
+      expect(favorite.textContent, 'Favoritef');
+      click(favorite);
+      await pumpQueue();
+      expect([for (var i = 1; i <= 4; i++) server[i].favorite], [false, true, true, true]);
+      expect(favorite.textContent, 'Unfavoritef', reason: 'every one checked is one now');
+      expect(checkedRows(), ['4', '3', '2'], reason: 'the list was loaded again; the checks stay');
+
+      click(every);
+      expect($<HTMLElement>('strong', within: bar).textContent, 'All 4 checked');
+      expect(every.hidden, isTrue);
+      click($('button.retag', within: bar));
+      expect(retagged, 1);
+      click($('button.clear', within: bar));
+      expect(bar.hidden, isTrue);
+      expect(checkedRows(), isEmpty);
+    });
+
+    test('in the trash the bar only restores', () async {
+      await mount([mark(1, deleted: true), mark(2, deleted: true)], route: const Route(view: View.trash));
+      click($('.row[data-id="1"] input.pick', within: root));
+      final bar = $<HTMLElement>('.selection.bulk', within: root);
+      final shown = [
+        for (final b in $$<HTMLElement>('button', within: bar))
+          if (!b.hasAttribute('hidden')) b.getAttribute('data-bulk'),
+      ];
+      expect(shown, ['every', 'restore', 'clear']);
+      click($('button.restore', within: bar));
+      await pumpQueue();
+      expect(server[1].isDeleted, isFalse);
+      expect(titles(), ['example.com/2']);
+      expect(bar.hidden, isTrue);
     });
 
     test('trash rows offer restore', () async {
@@ -225,6 +289,7 @@ void main() {
       opened.clear();
       edited.clear();
       helped = 0;
+      retagged = 0;
       search = el('input', attrs: {'type': 'search'});
       root.appendChild(search);
       await setUpState(marks);
@@ -235,6 +300,7 @@ void main() {
           open: (b) => opened.add(b.id.value),
           edit: (b) => edited.add(b.id.value),
           help: () => helped++,
+          retag: () => retagged++,
           target: root,
         ),
       );
@@ -250,6 +316,49 @@ void main() {
       press(root, 'e');
       expect(opened, [2]);
       expect(edited, [2]);
+    });
+
+    test('x checks, Shift moves checking, ⌘/Ctrl A checks every match', () async {
+      await mount([mark(1), mark(2), mark(3), mark(4)]);
+      List<int> checked() => [for (final id in state.checks.ids.value) id.value]..sort();
+      press(root, 'x');
+      expect(checked(), [4]);
+      press(root, 'J', shift: true);
+      press(root, 'ArrowDown', shift: true);
+      expect(checked(), [2, 3, 4]);
+      expect(state.selected.value, 2);
+      press(root, 'x');
+      expect(checked(), [3, 4]);
+      press(root, 'a', mod: true);
+      expect(state.checks.every.value, isTrue);
+      press(search, 'a', mod: true);
+      expect(state.checks.every.value, isTrue, reason: 'in the search field it selects the text');
+    });
+
+    test('while some are checked f, t, d and # act on them; Escape unchecks first', () async {
+      await mount([mark(1), mark(2), mark(3)]);
+      state.checks
+        ..toggle(const BookmarkId(1))
+        ..toggle(const BookmarkId(2));
+      press(root, 'f');
+      await pumpQueue();
+      expect([server[1].favorite, server[2].favorite, server[3].favorite], [true, true, false]);
+      press(root, 't');
+      await pumpQueue();
+      expect([server[1].toRead, server[3].toRead], [true, false]);
+      press(root, '#');
+      expect(retagged, 1);
+      state.type('example');
+      press(root, 'Escape');
+      expect(state.checks.any.value, isFalse);
+      expect(state.route.value.text, 'example', reason: 'the checks go first');
+      press(root, '#');
+      expect(retagged, 1, reason: 'nothing checked');
+      state.checks.toggle(const BookmarkId(3));
+      press(root, 'd');
+      await pumpQueue();
+      expect(server[3].isDeleted, isTrue);
+      expect(server[2].isDeleted, isFalse);
     });
 
     test('/ focuses the search; arrows and Enter work from it', () async {
@@ -314,7 +423,7 @@ void main() {
 
     test('letters work with focus on a link or button of a row; Enter presses it', () async {
       await mount([mark(1), mark(2)]);
-      scope.add(mountList(root, state, onEdit: (_) {}));
+      scope.add(mountList(root, state, onEdit: (_) {}, onRetag: () {}));
       final tag = $<HTMLElement>('.row.selected a.title', within: root);
       focus(tag);
       press(tag, 'j');
@@ -411,6 +520,84 @@ void main() {
       final error = $<HTMLElement>('.form-error', within: root);
       expect(error.hasAttribute('hidden'), isFalse);
       expect(error.textContent, contains('Bookmark 2 already has'));
+    });
+  });
+
+  group('retag dialog', () {
+    late RetagDialog dialog;
+    Future<void> mount(List<Bookmark> marks) async {
+      await setUpState(marks);
+      dialog = RetagDialog(root, state);
+      scope.add(dialog.dispose);
+    }
+
+    HTMLElement row(String tag) => $<HTMLElement>('.trow[data-tag="$tag"]', within: root);
+    String summary() => $<HTMLElement>('dialog.retag .summary', within: root).textContent!;
+    HTMLButtonElement ok() => $<HTMLButtonElement>('dialog.retag .primary', within: root);
+
+    test('a tag on some goes on all, then off, then as it was; a new one goes on all', () async {
+      await mount([
+        mark(1, tags: ['a', 'b']),
+        mark(2, tags: ['a']),
+        mark(3, tags: ['c']),
+      ]);
+      state.checks
+        ..toggle(const BookmarkId(1))
+        ..toggle(const BookmarkId(2));
+      final done = dialog.open();
+      expect(dialog.isOpen, isTrue);
+      expect($<HTMLElement>('dialog.retag h2', within: root).textContent, 'Tags of 2 bookmarks');
+      expect([for (final r in $$<HTMLElement>('.trow', within: root)) r.dataset['tag']], ['a', 'b']);
+      expect([row('a').getAttribute('aria-checked'), row('b').getAttribute('aria-checked')], ['true', 'mixed']);
+      expect(ok().disabled, isTrue);
+
+      click(row('b'));
+      expect((row('b').getAttribute('aria-checked'), summary()), ('true', 'Adds “b” to 1.'));
+      click(row('b'));
+      expect((row('b').getAttribute('aria-checked'), summary()), ('false', 'Removes “b” from 1.'));
+      click(row('b'));
+      expect((row('b').getAttribute('aria-checked'), summary()), ('mixed', ''));
+      click(row('a'));
+      expect(row('a').getAttribute('aria-checked'), 'false', reason: 'on all: off next');
+
+      final input = $<HTMLInputElement>('dialog.retag input', within: root)..value = 'a, b';
+      press(input, 'Enter');
+      expect($<HTMLElement>('dialog.retag .form-error', within: root).textContent, isNotEmpty);
+      input.value = ' New ';
+      press(input, 'Enter');
+      expect(row('new').getAttribute('aria-checked'), 'true');
+      expect($<HTMLElement>('.of', within: row('new')).textContent, 'new');
+      expect(summary(), 'Adds “new” to 2. Removes “a” from 2.');
+      expect(ok().textContent, 'Change 2 bookmarks');
+
+      press($('dialog.retag', within: root), 'Enter', mod: true);
+      await done;
+      await pumpQueue();
+      expect(dialog.isOpen, isFalse);
+      expect(
+        [server[1].tags, server[2].tags, server[3].tags],
+        [
+          ['b', 'new'],
+          ['new'],
+          ['c'],
+        ],
+      );
+      expect(state.notice.value!.text, 'Changed the tags of 2 bookmarks');
+    });
+
+    test('with every match checked it counts them all; Cancel changes nothing', () async {
+      await mount([
+        mark(1, tags: ['a']),
+        mark(2, tags: ['a', 'b']),
+      ]);
+      state.checks.checkEvery();
+      final done = dialog.open();
+      expect($<HTMLElement>('.of', within: row('a')).textContent, '2 of 2');
+      expect($<HTMLElement>('.of', within: row('b')).textContent, '1 of 2');
+      click(row('a'));
+      click($('dialog.retag .buttons button:not(.primary)', within: root));
+      await done;
+      expect(server[1].tags, ['a']);
     });
   });
 

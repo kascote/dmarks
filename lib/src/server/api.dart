@@ -17,6 +17,7 @@ import 'json.dart';
 /// | `GET /api/bookmarks?<query>`         |                       | [Page]          |
 /// | `GET /api/bookmarks/tags?<query>`    |                       | `[Tag]` (1)     |
 /// | `POST /api/bookmarks`                | [NewBookmark]         | 201, [Bookmark] |
+/// | `POST /api/bookmarks/bulk`           | [BulkEdit]            | `{"ids": [...]}`|
 /// | `GET /api/bookmarks/<id>`            |                       | [Bookmark]      |
 /// | `PATCH /api/bookmarks/<id>`          | [BookmarkPatch]       | [Bookmark]      |
 /// | `DELETE /api/bookmarks/<id>`         |                       | [Bookmark]      |
@@ -71,6 +72,7 @@ final class _Api {
     ['stats'] => {'GET': (_) => jsonResponse(200, _marks.stats().toJson())},
     ['bookmarks'] => {'GET': _list, 'POST': _add},
     ['bookmarks', 'tags'] => {'GET': _tagsOf},
+    ['bookmarks', 'bulk'] => {'POST': _bulk},
     ['bookmarks', final id, ...final rest] when _parseId(id) != null => _bookmark(_parseId(id)!, rest),
     ['tags'] => {
       'GET': (_) => jsonResponse(200, [for (final t in _marks.tags()) t.toJson()]),
@@ -99,6 +101,13 @@ final class _Api {
   Response _list(Request request) {
     final page = _marks.query(BookmarkQuery.fromParams(request.url.queryParametersAll));
     return jsonResponse(200, page.toJson((b) => b.toJson()));
+  }
+
+  Future<Response> _bulk(Request request) async {
+    final ids = _marks.bulk(BulkEdit.fromJson(await readJson(request)));
+    return jsonResponse(200, {
+      'ids': [for (final id in ids) id.value],
+    });
   }
 
   Response _tagsOf(Request request) {

@@ -301,6 +301,19 @@ final class Store {
     return Page(items, total);
   });
 
+  /// Every bookmark [query] matches (its limit and offset do not count), in
+  /// its order.
+  List<BookmarkId> ids(BookmarkQuery query) {
+    final sql = QuerySql(query);
+    return [
+      for (final row in _db.select('SELECT b.id FROM bookmarks b ${sql.where} ORDER BY ${sql.orderBy}', [
+        ...sql.args,
+        ...sql.orderArgs,
+      ]))
+        BookmarkId(row['id'] as int),
+    ];
+  }
+
   /// The tags on every bookmark [query] matches, each with how many of
   /// them have it, most first, then by name.
   List<Tag> tagsOf(BookmarkQuery query) {

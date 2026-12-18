@@ -60,11 +60,16 @@ The UI is for finding and opening bookmarks first:
   the bookmarks shown, with their counts, and each one picked narrows the
   list to bookmarks that have it too. The list shows the first 50; a search
   or a tag narrows it, there is no paging. The page URL
-  holds the search, the tag and the view, so a view can be bookmarked and
+  holds the search, the tags and the view, so a view can be bookmarked and
   Back works.
+- Act on many at once: check bookmarks with their boxes (Shift-click for a
+  range, `x` from the keyboard, Shift with `↑`/`↓` while moving), or check
+  every one that matches, past the 50 shown. A bar then favorites them,
+  marks them to read, moves them to the trash (with Undo) or changes their
+  tags: put a tag on all of them, take one off all, or add a new one.
 - Keyboard: `/` search, `↑`/`↓` or `j`/`k` move, `Enter` or `o` open, `e`
   edit, `f` favorite, `t` to read, `d` delete, `r` restore (in the trash),
-  `Esc` clear, `?` lists them all. They work wherever focus is, except
+  `x` check, `#` tags of the checked, `Esc` clear, `?` lists them all. They work wherever focus is, except
   while typing in a field; Tab reaches the list at its selected row.
 - Edit a bookmark's title, description, URL and tags. The tags page is a
   table of every tag with its bookmarks, the tags most often with it and when

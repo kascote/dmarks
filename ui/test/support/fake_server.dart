@@ -74,6 +74,9 @@ final class FakeServer {
     ('GET', ['bookmarks', 'tags']) => [
       for (final t in _tagsOf(BookmarkQuery.fromParams(uri.queryParametersAll))) {'name': t.name, 'count': t.count},
     ],
+    ('POST', ['bookmarks', 'bulk']) => {
+      'ids': [for (final id in _bulk(BulkEdit.fromJson(body))) id.value],
+    },
     ('GET', ['bookmarks', final id]) => _get(id).toJson(),
     ('PATCH', ['bookmarks', final id]) => _patch(_get(id), BookmarkPatch.fromJson(body)).toJson(),
     ('DELETE', ['bookmarks', final id]) => _put(_get(id), deletedAt: _now).toJson(),
@@ -144,6 +147,29 @@ final class FakeServer {
   );
 
   static const _keep = Object();
+
+  /// Checks every id first, so a bad one changes nothing.
+  List<BookmarkId> _bulk(BulkEdit edit) {
+    final ids = edit.ids ?? [for (final b in _marks.values.where((b) => _matches(b, edit.query!))) b.id];
+    final marks = [for (final id in ids) _marks[id] ?? (throw BookmarkNotFound(id))];
+    final c = edit.change;
+    final add = normalizeTags(c.addTags);
+    final remove = normalizeTags(c.removeTags);
+    for (final b in marks) {
+      _put(
+        b,
+        tags: {...b.tags, ...add}.where((t) => !remove.contains(t)),
+        favorite: c.favorite,
+        toRead: c.toRead,
+        deletedAt: switch (c.trash) {
+          true => b.deletedAt ?? _now,
+          false => null,
+          null => b.deletedAt,
+        },
+      );
+    }
+    return ids;
+  }
 
   Page<Bookmark> _query(BookmarkQuery q) {
     final matches = [

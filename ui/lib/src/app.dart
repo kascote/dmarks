@@ -12,6 +12,7 @@ import 'keys.dart';
 import 'list_view.dart';
 import 'merge_dialog.dart';
 import 'prompt.dart';
+import 'retag_dialog.dart';
 import 'route.dart';
 import 'shell.dart';
 import 'sidebar.dart';
@@ -33,20 +34,31 @@ Dispose mountApp(AppState state) {
   final editor = Editor(document.body!, state);
   final help = KeyHelp(document.body!);
   final merge = MergeDialog(document.body!);
+  final retag = RetagDialog(document.body!, state);
 
   final scope = Disposer()
     ..add(prompt.dispose)
     ..add(editor.dispose)
     ..add(help.dispose)
     ..add(merge.dispose)
+    ..add(retag.dispose)
     ..add(mountStatus($<HTMLElement>('#status'), state.api.info))
     ..add(mountSidebar($<HTMLElement>('#side'), state))
-    ..add(mountList(bookmarks, state, onEdit: editor.open))
+    ..add(mountList(bookmarks, state, onEdit: editor.open, onRetag: () => unawaited(retag.open())))
     ..add(mountTags(tags, state, prompt, merge))
     ..add(mountBookmarklet(bookmarklet, window.location.origin))
     ..add(mountToast($<HTMLElement>('#toast'), state))
     ..add(on($<HTMLElement>('#help'), 'click', (_) => help.open()))
-    ..add(bindKeys(state, search: search, open: openBookmark, edit: editor.open, help: help.open))
+    ..add(
+      bindKeys(
+        state,
+        search: search,
+        open: openBookmark,
+        edit: editor.open,
+        help: help.open,
+        retag: () => unawaited(retag.open()),
+      ),
+    )
     ..add(
       effect(
         () => _showView(

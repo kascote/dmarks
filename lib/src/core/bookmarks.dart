@@ -256,6 +256,33 @@ final class Bookmarks {
     return _store.query(_normalized(query));
   }
 
+  /// Applies [edit] to each of its bookmarks, all or none: tags added and
+  /// removed, favorite and to read set, then into or out of the trash.
+  /// Returns the bookmarks it applied to. Throws [BookmarkNotFound] for an
+  /// id with none, and as [query] does for a bad query or tag.
+  List<BookmarkId> bulk(BulkEdit edit) {
+    final change = edit.change;
+    final add = normalizeTags(change.addTags);
+    final remove = normalizeTags(change.removeTags);
+    return _store.transaction(() {
+      final ids = edit.ids ?? _store.ids(_normalized(edit.query!));
+      for (final id in ids) {
+        _bulkOne(id, change, add: add, remove: remove);
+      }
+      return ids;
+    });
+  }
+
+  void _bulkOne(BookmarkId id, BulkChange change, {required List<String> add, required List<String> remove}) {
+    _store.get(id);
+    if (add.isNotEmpty) _store.addTags(id, add);
+    if (remove.isNotEmpty) _store.removeTags(id, remove);
+    if (change.favorite != null || change.toRead != null) {
+      _store.update(id, BookmarkPatch(favorite: change.favorite, toRead: change.toRead));
+    }
+    if (change.trash case final trash?) _store.setDeleted(id, deleted: trash);
+  }
+
   /// The tags on the bookmarks [query] matches (all of them: its limit,
   /// offset and sort do not count), each with how many of those bookmarks
   /// have it, most first. Throws as [query] does for a bad filter.

@@ -108,4 +108,37 @@ void main() {
     expect(const BookmarkQuery(text: '  dart \t web\nui ').words, ['dart', 'web', 'ui']);
     expect(const BookmarkQuery().words, isEmpty);
   });
+
+  test('BulkEdit reads ids or a query, and the change, strictly', () {
+    final byIds = BulkEdit.fromJson(
+      jsonDecode(
+        '{"ids": [1, 2], "addTags": ["a"], "removeTags": ["b"], "favorite": true, "toRead": false, "trash": true}',
+      ),
+    );
+    expect(byIds.ids, [const BookmarkId(1), const BookmarkId(2)]);
+    expect(byIds.toJson(), {
+      'ids': [1, 2],
+      'addTags': ['a'],
+      'removeTags': ['b'],
+      'favorite': true,
+      'toRead': false,
+      'trash': true,
+    });
+    final byQuery = BulkEdit.fromJson(
+      const BulkEdit.query(BookmarkQuery(tags: ['x']), BulkChange(toRead: true)).toJson(),
+    );
+    expect(byQuery.query!.tags, ['x']);
+    expect((byQuery.ids, byQuery.change.toRead), (null, true));
+    expect(byQuery.change.addTags, isEmpty);
+    for (final bad in [
+      '{}',
+      '{"ids": [1], "query": {}}',
+      '{"ids": ["1"]}',
+      '{"query": {"tag": "x"}}',
+      '{"ids": [1], "colour": "red"}',
+    ]) {
+      expect(() => BulkEdit.fromJson(jsonDecode(bad)), throwsFormatException, reason: bad);
+    }
+    expect(() => BulkEdit.fromJson(jsonDecode('{"query": {"nope": ["1"]}}')), throwsA(isA<InvalidQuery>()));
+  });
 }

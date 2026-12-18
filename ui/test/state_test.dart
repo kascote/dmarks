@@ -267,6 +267,101 @@ void main() {
     expect(state.route.value.tags, ['x']);
   });
 
+  group('checks', () {
+    BookmarkId id(int n) => BookmarkId(n);
+    List<int> checked() => [for (final i in state.checks.ids.value) i.value]..sort();
+
+    test('one by one, a range from the last one, every match; a new route clears them', () async {
+      make([for (var i = 1; i <= 6; i++) mark(i)], pageSize: 5).start(const Route());
+      await pumpQueue();
+      expect(ids(), [6, 5, 4, 3, 2]);
+      final checks = state.checks
+        ..toggle(id(5))
+        ..extendTo(id(3));
+      expect(checked(), [3, 4, 5]);
+      checks.toggle(id(4));
+      expect((checks.count.value, checks.any.value), (2, true));
+      checks.extendTo(id(2));
+      expect(checked(), [2, 3, 4, 5], reason: 'from the last one toggled');
+
+      checks.checkEvery();
+      expect((checks.every.value, checks.count.value), (true, 6));
+      checks.toggle(id(6));
+      expect(checks.every.value, isFalse);
+      expect(checked(), [2, 3, 4, 5], reason: 'the others listed stay');
+
+      await state.reload();
+      expect(checked(), [2, 3, 4, 5], reason: 'the same route keeps them');
+      state.go(const Route(view: View.favorites));
+      await pumpQueue();
+      expect(checks.any.value, isFalse);
+    });
+
+    test('favorite and to read all, or undo them all when every one is', () async {
+      make([mark(1, favorite: true), mark(2), mark(3)]).start(const Route());
+      await pumpQueue();
+      state.checks
+        ..toggle(id(1))
+        ..toggle(id(2));
+      expect(await state.favoriteChecked(), isTrue);
+      expect([server[1].favorite, server[2].favorite, server[3].favorite], [true, true, false]);
+      expect(state.notice.value!.text, '2 bookmarks in favorites');
+      expect(checked(), [1, 2], reason: 'they stay checked');
+      await state.favoriteChecked();
+      expect([server[1].favorite, server[2].favorite], [false, false]);
+      expect(state.items.value.where((b) => b.favorite), isEmpty, reason: 'the list is loaded again');
+      await state.toReadChecked();
+      expect([server[1].toRead, server[2].toRead, server[3].toRead], [true, true, false]);
+    });
+
+    test('every match goes as the query, past the bookmarks listed', () async {
+      make([
+        for (var i = 1; i <= 4; i++) mark(i, tags: ['a']),
+        mark(5),
+      ], pageSize: 2).start(const Route(tags: ['a']));
+      await pumpQueue();
+      state.checks.checkEvery();
+      server.log.clear();
+      await state.retagChecked(add: ['b'], remove: ['a']);
+      expect(server.log.first, 'POST /api/bookmarks/bulk');
+      expect(
+        [for (var i = 1; i <= 5; i++) server[i].tags],
+        [
+          ['b'],
+          ['b'],
+          ['b'],
+          ['b'],
+          <String>[],
+        ],
+      );
+      expect(state.notice.value!.text, 'Changed the tags of 4 bookmarks');
+      expect(state.items.value, isEmpty, reason: 'none has a any more');
+    });
+
+    test('trash clears the checks, and Undo brings them all back', () async {
+      make([mark(1), mark(2), mark(3)]).start(const Route());
+      await pumpQueue();
+      state.checks
+        ..toggle(id(1))
+        ..toggle(id(3));
+      expect(await state.trashChecked(), isTrue);
+      expect(ids(), [2]);
+      expect(state.checks.any.value, isFalse);
+      expect(state.notice.value!.text, 'Moved 2 bookmarks to the trash');
+      state.notice.value!.action!.run();
+      await pumpQueue();
+      expect(ids(), [3, 2, 1]);
+      expect(state.notice.value!.text, 'Restored 2 bookmarks');
+
+      state
+        ..go(const Route(view: View.trash))
+        ..checks.toggle(id(9));
+      server.failNext = 500;
+      expect(await state.restoreChecked(), isFalse);
+      expect(state.notice.value!.error, isTrue);
+    });
+  });
+
   test('the tags view loads no bookmarks', () async {
     make([mark(1)]).start(const Route(view: View.tags));
     await pumpQueue();

@@ -4,6 +4,7 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 
 import 'api.dart';
+import 'checks.dart';
 import 'edit.dart';
 import 'format.dart';
 import 'route.dart';
@@ -66,6 +67,9 @@ class AppState {
 
   final notice = Signal<Notice?>(null);
 
+  /// The bookmarks checked to act on at once.
+  late final checks = Checks(items, total);
+
   /// Whether more bookmarks match than [items] holds.
   late final ReadonlySignal<bool> hasMore = computed(() => items.value.length < total.value);
 
@@ -80,7 +84,8 @@ class AppState {
   Completer<void>? _cancel;
   int _generation = 0;
 
-  /// The route [items] were loaded for, as its URL query.
+  /// The route [items] were loaded for, and as its URL query.
+  Route _shownRoute = const Route();
   String? _shown;
 
   /// Shows [start] and loads the counts and the tags.
@@ -215,6 +220,66 @@ class AppState {
     },
   );
 
+  /// Favorites every checked bookmark, or, when every one listed already
+  /// is, unfavorites them.
+  Future<bool> favoriteChecked() {
+    final on = !checks.listed().every((b) => b.favorite);
+    return _bulk(BulkChange(favorite: on), (n) => on ? '${_marks(n)} in favorites' : '${_marks(n)} out of favorites');
+  }
+
+  /// Marks every checked bookmark to read, or, when every one listed
+  /// already is, as read.
+  Future<bool> toReadChecked() {
+    final on = !checks.listed().every((b) => b.toRead);
+    return _bulk(BulkChange(toRead: on), (n) => on ? '${_marks(n)} to read' : '${_marks(n)} marked as read');
+  }
+
+  /// Moves every checked bookmark to the trash, with an Undo.
+  Future<bool> trashChecked() => _bulk(
+    const BulkChange(trash: true),
+    (n) => 'Moved ${_marks(n)} to the trash',
+    undo: (ids) => _apply(BulkEdit.ids(ids, const BulkChange(trash: false)), (n) => 'Restored ${_marks(n)}'),
+  );
+
+  /// Takes every checked bookmark out of the trash.
+  Future<bool> restoreChecked() => _bulk(const BulkChange(trash: false), (n) => 'Restored ${_marks(n)}');
+
+  /// Puts tags [add] on every checked bookmark and takes [remove] off.
+  Future<bool> retagChecked({List<String> add = const [], List<String> remove = const []}) =>
+      _bulk(BulkChange(addTags: add, removeTags: remove), (n) => 'Changed the tags of ${_marks(n)}');
+
+  static String _marks(int n) => n == 1 ? '1 bookmark' : '${formatCount(n)} bookmarks';
+
+  /// Applies [change] to the checked bookmarks: every one the list's route
+  /// matches, or those checked.
+  Future<bool> _bulk(BulkChange change, String Function(int) done, {Future<bool> Function(List<BookmarkId>)? undo}) =>
+      _apply(
+        checks.every.peek()
+            ? BulkEdit.query(_shownRoute.query(), change)
+            : BulkEdit.ids(checks.ids.peek().toList(), change),
+        done,
+        undo: undo,
+      );
+
+  /// Applies [edit], then says so with [done] and loads the list again;
+  /// the checks stay on the bookmarks still listed, but a move in or out
+  /// of the trash clears them. With [undo] the notice offers it, on the
+  /// same bookmarks.
+  Future<bool> _apply(BulkEdit edit, String Function(int) done, {Future<bool> Function(List<BookmarkId>)? undo}) async {
+    try {
+      final ids = await api.bulk(edit);
+      if (edit.change.trash != null) checks.clear();
+      _notify(Notice(done(ids.length), action: undo == null ? null : (label: 'Undo', run: () => unawaited(undo(ids)))));
+      await reload();
+      return true;
+    } on ApiException catch (e) {
+      _notify(Notice(e.message, error: true));
+      return false;
+    } finally {
+      refreshCounts();
+    }
+  }
+
   /// Loads [stats] and [tags] again; a failure leaves them as they were.
   void refreshCounts() {
     unawaited(_quietly(() async => stats.value = await api.stats()));
@@ -259,7 +324,9 @@ class AppState {
     final items = page.items;
     final again = r.toSearch() == _shown;
     _shown = r.toSearch();
+    _shownRoute = r;
     batch(() {
+      checks.settle(items, again: again);
       selected.value = _selectionIn(items, again: again);
       this.items.value = items;
       total.value = page.total;

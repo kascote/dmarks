@@ -180,6 +180,10 @@ kbd { font: var(--text-2xs) var(--font-mono); padding: 0 .3rem; border: 1px soli
 .redirect { color: var(--muted); }
 .redirect a { color: var(--accent); }
 .row.invalid .title { text-decoration: line-through; text-decoration-color: var(--danger); }
+.row .pick { margin: .3rem 0 0; flex: none; accent-color: var(--accent); cursor: pointer; opacity: 0; }
+.row:hover .pick, .row.selected .pick, .row .pick:focus-visible, .list.checking .pick { opacity: 1; }
+.row.checked { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.row.checked.selected { background: color-mix(in srgb, var(--accent) 16%, var(--select)); }
 
 /* Tags and chips */
 .tag, .chip {
@@ -252,6 +256,37 @@ dialog.merge .choice .name { flex: 1; }
 dialog.merge .choice .n { color: var(--muted); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 dialog.merge .choice.new input[type="text"] { flex: 1; }
 dialog.merge .summary { color: var(--fg); }
+
+/* The bar for checked bookmarks, and the dialog for their tags */
+.selection.bulk { margin-top: 1rem; }
+.selection.bulk .gap { flex: 1; }
+.selection.bulk button { display: inline-flex; align-items: center; gap: .4rem; }
+.selection.bulk button.every { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; }
+.selection.bulk button.trash { color: var(--danger); }
+.selection kbd { color: var(--muted); }
+dialog.retag .hint { font-size: var(--text-sm); }
+dialog.retag input[type="text"] { margin-bottom: .5rem; }
+.retag-tags { display: flex; flex-direction: column; gap: 1px; max-height: 18rem; overflow-y: auto; margin: 0 0 1rem; }
+.trow {
+  display: flex; align-items: center; gap: .6rem; padding: .35rem .5rem; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer;
+}
+.trow:hover { background: var(--hover); }
+.trow .box {
+  width: 1rem; height: 1rem; flex: none; border: 1.5px solid var(--muted); border-radius: 3px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: .75rem; line-height: 1; color: var(--accent-fg);
+}
+.trow[aria-checked="true"] .box { background: var(--accent); border-color: var(--accent); }
+.trow[aria-checked="true"] .box::after { content: "✓"; }
+.trow[aria-checked="mixed"] .box::after { content: "–"; color: var(--muted); }
+.trow .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.trow .of, .trow .delta { font-size: var(--text-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
+.trow .delta { width: 2.5rem; text-align: right; color: var(--accent); }
+.trow[data-plan="on"] .name { font-weight: var(--weight-bold); }
+.trow[data-plan="off"] .name { text-decoration: line-through; color: var(--danger); font-weight: var(--weight-bold); }
+.trow[data-plan="off"] .box { border-color: var(--danger); }
+.trow[data-plan="off"] .delta { color: var(--danger); }
+dialog.retag .summary { color: var(--fg); min-height: 1.4em; }
 
 /* Dialogs */
 dialog {

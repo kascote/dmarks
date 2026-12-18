@@ -86,6 +86,12 @@ class Api {
 
   Future<Bookmark> removeTag(BookmarkId id, String tag) => _bookmark('DELETE', '${_path(id)}/tags/${_segment(tag)}');
 
+  /// Applies [change] to its bookmarks; completes with their ids.
+  Future<List<BookmarkId>> bulk(BulkEdit change) async {
+    final reply = _object(await _call('POST', '/api/bookmarks/bulk', body: change.toJson()));
+    return [for (final id in reply['ids']! as List<Object?>) BookmarkId(id! as int)];
+  }
+
   Future<List<Tag>> tags() async => _tagList(await _call('GET', '/api/tags'));
 
   List<Tag> _tagList(Object? json) {

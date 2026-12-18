@@ -19,6 +19,7 @@ export 'src/format.dart'
         describeCount,
         describeCut,
         describeMerge,
+        describeRetag,
         describeTags,
         displayTitle,
         formatCount,
@@ -31,6 +32,7 @@ export 'src/keys.dart' show bindKeys, keyGroups;
 export 'src/list_view.dart' show bookmarkRow, mountList, openBookmark;
 export 'src/merge_dialog.dart' show MergeDialog;
 export 'src/prompt.dart' show Prompt;
+export 'src/retag_dialog.dart' show RetagDialog, tagsAmong;
 export 'src/route.dart' show Route, View;
 export 'src/shell.dart' show mountToast;
 export 'src/sidebar.dart' show mountSidebar;

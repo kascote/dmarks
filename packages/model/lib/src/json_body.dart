@@ -27,6 +27,17 @@ final class JsonBody {
     ];
   }
 
+  List<int>? ints(String key) {
+    final list = _get<List<Object?>>(key, 'a list of whole numbers');
+    if (list == null) return null;
+    return [
+      for (final item in list)
+        if (item is int) item else throw FormatException('"$key" must be a list of whole numbers'),
+    ];
+  }
+
+  Map<String, Object?>? object(String key) => _get<Map<String, Object?>>(key, 'a JSON object');
+
   /// Absent is `null`; present, it must be a [T] (never `null`).
   T? _get<T>(String key, String type) {
     if (!_json.containsKey(key)) return null;
