@@ -139,6 +139,19 @@ void main() {
     });
   });
 
+  group('displayHost', () {
+    test('keeps the host alone, without www', () {
+      expect(displayHost('https://www.example.com/a/b?c=1'), 'example.com');
+      expect(displayHost('http://example.com:8080/a'), 'example.com');
+      expect(displayHost('https://blog.example.com/'), 'blog.example.com');
+    });
+
+    test('decodes punycode and leaves non-URLs alone', () {
+      expect(displayHost('https://xn--bcher-kva.example/x'), 'bücher.example');
+      expect(displayHost('not a url'), 'not a url');
+    });
+  });
+
   group('displayUrl', () {
     test('drops the scheme and a lone slash', () {
       expect(displayUrl('https://example.com/'), 'example.com');

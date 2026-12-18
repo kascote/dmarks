@@ -115,6 +115,16 @@ String displayUrl(String url) {
   return '${unicodeHost(uri.host)}${rest == '/' ? '' : rest}';
 }
 
+/// The site of [url] as a person reads it: the host alone, decoded as in
+/// [displayUrl], without a leading `www.`. Text that does not parse comes
+/// back unchanged.
+String displayHost(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.host.isEmpty) return url;
+  final host = unicodeHost(uri.host);
+  return host.startsWith('www.') ? host.substring(4) : host;
+}
+
 /// [host] with each `xn--` label decoded; a label that is not valid
 /// punycode stays as it is.
 String unicodeHost(String host) => host.split('.').map(_unicodeLabel).join('.');

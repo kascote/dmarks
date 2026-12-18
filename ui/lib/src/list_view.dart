@@ -258,14 +258,21 @@ HTMLElement bookmarkRow(Bookmark b) {
         'div',
         classes: ['body'],
         children: [
-          el('a', classes: ['title'], attrs: _link(b.url), text: displayTitle(b)),
+          el(
+            'div',
+            classes: ['line'],
+            children: [
+              el('a', classes: ['title'], attrs: _link(b.url), text: displayTitle(b)),
+              el('div', classes: ['actions'], children: b.isDeleted ? [_restoreButton()] : _buttons(b)),
+              el('time', attrs: {'datetime': b.createdAt.toIso8601String()}, text: formatDate(b.createdAt)),
+            ],
+          ),
           el('div', classes: ['meta'], children: _meta(b)),
           if (b.description.trim().isNotEmpty) el('p', classes: ['desc'], text: b.description),
           if (check != null) el('p', classes: ['check'], text: check),
           if (b.redirectUrl case final String to) _redirect(to),
         ],
       ),
-      el('div', classes: ['actions'], children: b.isDeleted ? [_restoreButton()] : _buttons(b)),
     ],
   );
 }
@@ -273,9 +280,8 @@ HTMLElement bookmarkRow(Bookmark b) {
 Map<String, String> _link(String url) => {'href': url, 'target': '_blank', 'rel': 'noopener noreferrer'};
 
 List<Node> _meta(Bookmark b) => [
-  el('span', classes: ['url'], text: displayUrl(b.url)),
+  el('span', classes: ['url'], attrs: {'title': displayUrl(b.url)}, text: displayHost(b.url)),
   for (final t in b.tags) el('button', classes: ['tag'], attrs: {'type': 'button', 'data-tag': t}, text: t),
-  el('time', attrs: {'datetime': b.createdAt.toIso8601String()}, text: formatDate(b.createdAt)),
 ];
 
 HTMLElement _redirect(String to) => el(

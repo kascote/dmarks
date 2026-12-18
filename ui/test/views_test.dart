@@ -80,6 +80,19 @@ void main() {
       expect(link.rel, 'noopener noreferrer');
     });
 
+    test('a row shows the site, the full address on hover, its tags and the date by the title', () async {
+      await mount([
+        mark(1, url: 'https://www.example.com/a/b?c=1', tags: ['dev', 'web']),
+      ]);
+      final row = $<HTMLElement>('.row', within: root);
+      final site = $<HTMLElement>('.meta .url', within: row);
+      expect(site.textContent, 'example.com');
+      expect(site.getAttribute('title'), 'www.example.com/a/b?c=1');
+      expect([for (final t in $$<HTMLElement>('.meta button.tag', within: row)) t.textContent], ['dev', 'web']);
+      expect(row.querySelector('.line time'), isNotNull);
+      expect(row.querySelector('.line .actions button.favorite'), isNotNull);
+    });
+
     test('shows the dead-link reason and the redirect suggestion', () async {
       await mount([mark(1, invalid: true, checkStatus: 410, redirectUrl: 'https://new.example/')]);
       expect($<HTMLElement>('.check', within: root).textContent, 'Dead link · HTTP 410');
