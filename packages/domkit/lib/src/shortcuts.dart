@@ -20,14 +20,25 @@ import 'events.dart';
 /// - For a punctuation key, Shift is ignored unless the chord names it, since
 ///   many layouts need Shift to type the character at all.
 ///
-/// Fields and controls: by default a chord with Ctrl, Cmd or Alt, and the
-/// keys Escape and F1–F24, fire while focus is in a text field (input,
-/// textarea, select, contenteditable) or on an activatable control (button,
-/// link, checkbox, radio, `summary`, or an element with a widget `role` such
-/// as `button`, `tab` or `option`); anything else (a plain letter,
-/// Shift+letter, Enter, Space) does not, so typing is never hijacked and
-/// Enter/Space still activate the focused control. Pass `inFields` to
-/// override.
+/// Fields and controls: what the focused element does with keys decides
+/// which chords fire on it. By default:
+///
+/// - In a text field (an input that takes typed text, a textarea,
+///   contenteditable) and on a widget that reads keys of its own (`select`,
+///   a radio button, a range, or an element with a `role` such as `tab`,
+///   `option`, `menuitem` or `combobox`), only a chord with Ctrl, Cmd or
+///   Alt, and the keys Escape and F1–F24, fire. Typing and arrow keys are
+///   never hijacked.
+/// - On a button or link (`button`, `a[href]`, `summary`, a checkbox, or
+///   `role` `button`, `link`, `checkbox` or `switch`), everything fires but
+///   plain Enter and Space, which still press it.
+///
+/// Pass `inFields` to override both, `inTextFields` for text fields alone.
+///
+/// Modal dialogs: while a `<dialog>` is open as modal (`showModal`), a
+/// registry whose target is outside it stands aside, so keys reach only
+/// what the dialog shows. Give a dialog its own registry on the dialog
+/// element for keys of its own.
 ///
 /// Ignored: events already handled (`defaultPrevented`), IME composition
 /// (including `keyCode` 229), `keydown` events that are not keyboard events
@@ -39,7 +50,7 @@ import 'events.dart';
 /// Alt chords on a Mac take over Option typing (Option+S types `ß`) when
 /// they fire in fields; whether that is acceptable is the app's call, made
 /// per registration with `inFields`, or with `inTextFields: false` to keep
-/// a chord out of text fields only (it still fires on buttons and tabs).
+/// a chord out of text fields only (it still fires on buttons and widgets).
 ///
 /// ```dart
 /// final shortcuts = Shortcuts();
@@ -52,12 +63,13 @@ class Shortcuts {
   ///
   /// [mac] decides what `mod` means; by default it is detected from the
   /// browser. Call [dispose] to stop listening.
-  new({EventTarget? target, bool? mac}) : _mac = mac ?? _detectMac() {
-    _stop = on(target ?? document, 'keydown', (e) {
+  new({EventTarget? target, bool? mac}) : _target = target ?? document, _mac = mac ?? _detectMac() {
+    _stop = on(_target, 'keydown', (e) {
       if (e.isA<KeyboardEvent>()) _handle(e as KeyboardEvent);
     });
   }
 
+  final EventTarget _target;
   final bool _mac;
 
   /// Whether `mod` means Cmd (Apple platforms) rather than Ctrl, for
@@ -70,13 +82,13 @@ class Shortcuts {
   /// Calls [handler] when [chord] is pressed, and prevents the browser's
   /// default action for it unless [preventDefault] is false.
   ///
-  /// [inFields] `true` lets the chord fire inside text fields and on
-  /// controls, `false` stops it there, `null` (default) applies the rule
-  /// described on [Shortcuts]. [inTextFields] decides for text fields
-  /// alone (a textarea, contenteditable, or an input that takes typed
-  /// text, not a checkbox or button input): `false` stops the chord there
-  /// even where [inFields] lets it fire on controls; `null` (default)
-  /// follows [inFields].
+  /// [inFields] `true` lets the chord fire in text fields, on widgets and
+  /// on buttons and links, `false` stops it on all of them, `null`
+  /// (default) applies the rule described on [Shortcuts]. [inTextFields]
+  /// decides for text fields alone (a textarea, contenteditable, or an
+  /// input that takes typed text, not a checkbox or button input): `false`
+  /// stops the chord there even where [inFields] lets it fire elsewhere;
+  /// `null` (default) follows [inFields].
   ///
   /// Held-down keys repeat `keydown`; [handler] sees only the first press
   /// unless [repeat] is true (repeats are still swallowed when
@@ -111,17 +123,21 @@ class Shortcuts {
   }
 
   void _handle(KeyboardEvent event) {
-    if (event.defaultPrevented || _composing(event)) return;
-    final target = event.target;
-    final inField = _isFieldOrControl(target);
-    final inTextField = inField && _isTextField(target);
+    if (event.defaultPrevented || _composing(event) || _outsideOpenModal()) return;
+    final focus = _focusOf(event.target);
     for (final binding in _bindings.reversed) {
-      final applies = binding.applies(event, inField: inField, inTextField: inTextField);
-      if (!applies) continue;
+      if (!binding.applies(event, focus)) continue;
       if (binding.preventDefault) event.preventDefault();
       if (!event.repeat || binding.repeat) binding.handler();
       return;
     }
+  }
+
+  /// Whether a modal dialog is open that does not hold this registry's
+  /// target: the keys are the dialog's then.
+  bool _outsideOpenModal() {
+    final modal = document.querySelector('dialog:modal');
+    return modal != null && !(_target.isA<Node>() && modal.contains(_target as Node));
   }
 
   static bool _composing(KeyboardEvent e) => e.isComposing || e.keyCode == 229;
@@ -135,21 +151,43 @@ class _Binding {
     required bool? inTextFields,
     required this.preventDefault,
     required this.repeat,
-  }) : allowedInFields = inFields ?? chord.firesInFieldsByDefault,
-       allowedInTextFields = inTextFields ?? inFields ?? chord.firesInFieldsByDefault;
+  }) : _inWidgets = inFields ?? chord.firesInFieldsByDefault,
+       _onPressables = inFields ?? (chord.firesInFieldsByDefault || !chord.pressesControls),
+       _inTextFields = inTextFields ?? inFields ?? chord.firesInFieldsByDefault;
 
   final _Chord chord;
   final void Function() handler;
-  final bool allowedInFields;
-  final bool allowedInTextFields;
+  final bool _inWidgets;
+  final bool _onPressables;
+  final bool _inTextFields;
   final bool preventDefault;
   final bool repeat;
 
-  /// Whether this binding takes [event], given where focus is.
-  bool applies(KeyboardEvent event, {required bool inField, required bool inTextField}) {
-    final allowed = inTextField ? allowedInTextFields : allowedInFields;
-    return (allowed || !inField) && chord.matches(event);
+  /// Whether this binding takes [event], given what has [focus].
+  bool applies(KeyboardEvent event, _Focus focus) {
+    final allowed = switch (focus) {
+      _Focus.free => true,
+      _Focus.textField => _inTextFields,
+      _Focus.widget => _inWidgets,
+      _Focus.pressable => _onPressables,
+    };
+    return allowed && chord.matches(event);
   }
+}
+
+/// What the focused element does with plain keys.
+enum _Focus {
+  /// Nothing: every chord may fire.
+  free,
+
+  /// Types them.
+  textField,
+
+  /// Reads them itself: arrows, type-ahead.
+  widget,
+
+  /// Is pressed with Enter or Space, and ignores the rest.
+  pressable,
 }
 
 final RegExp _alnum = RegExp(r'^[a-z0-9]$');
@@ -196,6 +234,9 @@ class _Chord {
 
   bool get firesInFieldsByDefault => ctrl || meta || alt || key == 'escape' || _functionKey.hasMatch(key);
 
+  /// Whether this is a key that presses a button or follows a link.
+  bool get pressesControls => key == 'enter' || key == ' ';
+
   bool matches(KeyboardEvent e) => _modifiersMatch(e) && _keyMatches(e);
 
   bool _modifiersMatch(KeyboardEvent e) {
@@ -216,60 +257,56 @@ class _Chord {
   static String _codeFor(String alnum) => alnum.codeUnitAt(0) >= 0x61 ? 'Key${alnum.toUpperCase()}' : 'Digit$alnum';
 }
 
-/// Whether plain keys on [target] belong to it: a text field types them, an
-/// activatable control uses Enter/Space.
-bool _isFieldOrControl(EventTarget? target) {
-  if (target == null || !target.isA<HTMLElement>()) return false;
-  final element = target as HTMLElement;
-  if (element.isContentEditable) return true;
+/// What [target], the focused element, does with plain keys.
+_Focus _focusOf(EventTarget? target) =>
+    target != null && target.isA<HTMLElement>() ? _focusOfElement(target as HTMLElement) : _Focus.free;
+
+_Focus _focusOfElement(HTMLElement element) {
+  if (element.isContentEditable) return _Focus.textField;
   final tag = element.localName;
-  if (_fieldTags.contains(tag)) return true;
-  if (tag == 'a' || tag == 'area') return element.hasAttribute('href');
-  return _controlRoles.contains(element.getAttribute('role'));
+  if (tag == 'input') return _inputs[(element as HTMLInputElement).type] ?? _Focus.textField;
+  if ((tag == 'a' || tag == 'area') && element.hasAttribute('href')) return _Focus.pressable;
+  return _tags[tag] ?? _roles[element.getAttribute('role')] ?? _Focus.free;
 }
 
-/// Whether [target] (a field or control) takes typed text: a textarea,
-/// contenteditable, or an input other than the button-like and picker
-/// types.
-bool _isTextField(EventTarget? target) {
-  final element = target! as HTMLElement;
-  if (element.isContentEditable) return true;
-  return switch (element.localName) {
-    'textarea' => true,
-    'input' => !_nonTextInputs.contains((element as HTMLInputElement).type),
-    _ => false,
-  };
-}
-
-const Set<String> _nonTextInputs = {
-  'button',
-  'checkbox',
-  'color',
-  'file',
-  'hidden',
-  'image',
-  'radio',
-  'range',
-  'reset',
-  'submit',
+const Map<String, _Focus> _tags = {
+  'button': _Focus.pressable,
+  'select': _Focus.widget,
+  'summary': _Focus.pressable,
+  'textarea': _Focus.textField,
 };
 
-const Set<String> _fieldTags = {'button', 'input', 'select', 'summary', 'textarea'};
+/// Input types that take no typed text; every other type does.
+const Map<String, _Focus> _inputs = {
+  'button': _Focus.pressable,
+  'checkbox': _Focus.pressable,
+  'color': _Focus.pressable,
+  'file': _Focus.pressable,
+  'hidden': _Focus.free,
+  'image': _Focus.pressable,
+  'radio': _Focus.widget,
+  'range': _Focus.widget,
+  'reset': _Focus.pressable,
+  'submit': _Focus.pressable,
+};
 
-const Set<String> _controlRoles = {
-  'button',
-  'checkbox',
-  'link',
-  'menuitem',
-  'menuitemcheckbox',
-  'menuitemradio',
-  'option',
-  'radio',
-  'switch',
-  'tab',
-  'textbox',
-  'combobox',
-  'searchbox',
+const Map<String, _Focus> _roles = {
+  'button': _Focus.pressable,
+  'checkbox': _Focus.pressable,
+  'link': _Focus.pressable,
+  'switch': _Focus.pressable,
+  'combobox': _Focus.widget,
+  'menuitem': _Focus.widget,
+  'menuitemcheckbox': _Focus.widget,
+  'menuitemradio': _Focus.widget,
+  'option': _Focus.widget,
+  'radio': _Focus.widget,
+  'searchbox': _Focus.widget,
+  'slider': _Focus.widget,
+  'spinbutton': _Focus.widget,
+  'tab': _Focus.widget,
+  'textbox': _Focus.widget,
+  'treeitem': _Focus.widget,
 };
 
 bool _detectMac() {

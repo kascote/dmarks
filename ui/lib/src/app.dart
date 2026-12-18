@@ -6,6 +6,7 @@ import 'package:web/web.dart';
 
 import 'bookmarklet_view.dart';
 import 'editor.dart';
+import 'help.dart';
 import 'info.dart';
 import 'keys.dart';
 import 'list_view.dart';
@@ -28,19 +29,20 @@ Dispose mountApp(AppState state) {
   final bookmarklet = $<HTMLElement>('#bookmarklet');
   final prompt = Prompt(document.body!);
   final editor = Editor(document.body!, state);
-  bool modal() => editor.isOpen || prompt.isOpen;
+  final help = KeyHelp(document.body!);
 
   final scope = Disposer()
     ..add(prompt.dispose)
     ..add(editor.dispose)
+    ..add(help.dispose)
     ..add(mountStatus($<HTMLElement>('#status'), state.api.info))
     ..add(mountNav($<HTMLElement>('#views'), state))
     ..add(mountList(bookmarks, state, onEdit: editor.open))
     ..add(mountTags(tags, state, prompt))
     ..add(mountBookmarklet(bookmarklet, window.location.origin))
     ..add(mountToast($<HTMLElement>('#toast'), state))
-    ..add(mountKeyHints($<HTMLElement>('#keys')))
-    ..add(bindKeys(state, search: search, open: openBookmark, edit: editor.open, modal: modal))
+    ..add(on($<HTMLElement>('#help'), 'click', (_) => help.open()))
+    ..add(bindKeys(state, search: search, open: openBookmark, edit: editor.open, help: help.open))
     ..add(
       effect(
         () => _showView(
@@ -79,21 +81,6 @@ Dispose mountStatus(HTMLElement target, Future<Object?> Function() loadInfo) {
     ),
   );
   return scope.dispose;
-}
-
-/// The keyboard map, as a line of `<kbd>` hints in [root].
-Dispose mountKeyHints(Element root) {
-  replaceChildren(root, [
-    for (final (keys, what) in keyHints)
-      el(
-        'span',
-        children: [
-          el('kbd', text: keys),
-          text(' $what'),
-        ],
-      ),
-  ]);
-  return () {};
 }
 
 void _showView(

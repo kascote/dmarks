@@ -79,6 +79,58 @@ void main() {
       expect(rows.first.classList.contains('selected'), isFalse);
     });
 
+    test('only the selected row and its links and buttons are Tab stops', () async {
+      await mount([mark(1), mark(2), mark(3)]);
+      List<String?> stops(int i) {
+        final row = $$<HTMLElement>('.row', within: root)[i];
+        return [
+          for (final e in [row, ...$$<HTMLElement>('a, button', within: row)]) e.getAttribute('tabindex'),
+        ];
+      }
+
+      expect(stops(0).toSet(), {'0'});
+      expect(stops(1).toSet(), {'-1'});
+      state.move(1);
+      expect(stops(0).toSet(), {'-1'});
+      expect(stops(1).toSet(), {'0'});
+    });
+
+    test('focus on a row selects it; focus in the list follows the selection', () async {
+      await mount([mark(1), mark(2), mark(3)]);
+      final rows = $$<HTMLElement>('.row', within: root);
+      focus(rows[1]);
+      expect(state.selected.value, 1);
+      final button = rows[2].querySelector('button.edit')! as HTMLElement;
+      focus(button);
+      expect(state.selected.value, 2);
+      expect(document.activeElement, button, reason: 'focus stays on what was focused in the row');
+      state.move(-1);
+      expect(document.activeElement, rows[1]);
+      expect(rows[1].classList.contains('selected'), isTrue);
+    });
+
+    test('focus stays on the selected row when the list is redrawn', () async {
+      await mount([mark(1), mark(2)]);
+      focus($<HTMLElement>('.row.selected', within: root));
+      await state.toggleFavorite(state.current.value!);
+      await pumpQueue();
+      expect(document.activeElement, $<HTMLElement>('.row.selected', within: root));
+      expect(server[2].favorite, isTrue);
+    });
+
+    test('a dialog that closes over a redrawn row gives focus to the selected row', () async {
+      await mount([mark(1), mark(2)]);
+      final dialog = el<HTMLDialogElement>('dialog', children: [el('button', text: 'OK')]);
+      root.appendChild(dialog);
+      focus($<HTMLElement>('.row.selected', within: root));
+      dialog.showModal();
+      await state.toggleFavorite(state.current.value!);
+      await pumpQueue();
+      dialog.close();
+      await pumpQueue();
+      expect(document.activeElement, $<HTMLElement>('.row.selected', within: root));
+    });
+
     test('row buttons toggle, edit and delete', () async {
       await mount([mark(1), mark(2)]);
       click($('.row[data-id="1"] button.favorite', within: root));
@@ -146,12 +198,12 @@ void main() {
     late HTMLInputElement search;
     final opened = <int>[];
     final edited = <int>[];
-    var modal = false;
+    var helped = 0;
 
     Future<void> mount(List<Bookmark> marks) async {
       opened.clear();
       edited.clear();
-      modal = false;
+      helped = 0;
       search = el('input', attrs: {'type': 'search'});
       root.appendChild(search);
       await setUpState(marks);
@@ -161,7 +213,7 @@ void main() {
           search: search,
           open: (b) => opened.add(b.id.value),
           edit: (b) => edited.add(b.id.value),
-          modal: () => modal,
+          help: () => helped++,
           target: root,
         ),
       );
@@ -204,20 +256,63 @@ void main() {
       expect(state.items.value, hasLength(2));
     });
 
-    test('f, t and d act on the selection; nothing fires under a dialog', () async {
+    test('f, t and d act on the selection; nothing fires under a modal dialog', () async {
       await mount([mark(1), mark(2)]);
       press(root, 'f');
       press(root, 't');
       await pumpQueue();
       expect((server[2].favorite, server[2].toRead), (true, true));
-      modal = true;
-      press(root, 'd');
+      final dialog = el<HTMLDialogElement>('dialog');
+      root.appendChild(dialog);
+      dialog.showModal();
+      press(dialog, 'd');
       await pumpQueue();
       expect(server[2].isDeleted, isFalse);
-      modal = false;
+      dialog.close();
       press(root, 'd');
       await pumpQueue();
       expect(server[2].isDeleted, isTrue);
+    });
+
+    test('letters work with focus on a link or button of a row; Enter presses it', () async {
+      await mount([mark(1), mark(2)]);
+      scope.add(mountList(root, state, onEdit: (_) {}));
+      final tag = $<HTMLElement>('.row.selected a.title', within: root);
+      focus(tag);
+      press(tag, 'j');
+      expect(state.selected.value, 1);
+      final button = $<HTMLElement>('.row.selected button.edit', within: root);
+      focus(button);
+      press(button, 'e');
+      expect(edited, [1]);
+      press(button, 'Enter');
+      expect(opened, isEmpty, reason: 'Enter belongs to the focused button');
+    });
+
+    test('? asks for the shortcuts', () async {
+      await mount([mark(1)]);
+      press(root, '?');
+      expect(helped, 1);
+      press(search, '?');
+      expect(helped, 1, reason: 'typed in the search field');
+    });
+  });
+
+  group('help', () {
+    test('lists the shortcuts; ?, Escape and Close close it', () {
+      final help = KeyHelp(root);
+      scope.add(help.dispose);
+      help.open();
+      expect(help.isOpen, isTrue);
+      expect($$<HTMLElement>('dialog.help h3', within: root).map((h) => h.textContent), [
+        for (final (title, _) in keyGroups) title,
+      ]);
+      expect($$<HTMLElement>('dialog.help dt', within: root), hasLength(keyGroups.expand((g) => g.$2).length));
+      press($('dialog.help', within: root), '?');
+      expect(help.isOpen, isFalse);
+      help.open();
+      click($('dialog.help button.close', within: root));
+      expect(help.isOpen, isFalse);
     });
   });
 

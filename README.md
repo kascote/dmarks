@@ -60,7 +60,8 @@ The UI is for finding and opening bookmarks first:
   and the view, so a view can be bookmarked and Back works.
 - Keyboard: `/` search, `↑`/`↓` or `j`/`k` move, `Enter` or `o` open, `e`
   edit, `f` favorite, `t` to read, `d` delete, `r` restore (in the trash),
-  `Esc` clear.
+  `Esc` clear, `?` lists them all. They work wherever focus is, except
+  while typing in a field; Tab reaches the list at its selected row.
 - Edit a bookmark's title, description, URL and tags; rename and delete tags
   on the tags page. A deleted bookmark can be brought back with Undo, or later
   from the trash.

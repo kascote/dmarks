@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:js_interop';
 
 import 'package:domkit/domkit.dart';
 import 'package:model/model.dart';
@@ -14,6 +15,11 @@ import 'state.dart';
 /// count line, the rows, and "Load more". Clicking a tag filters by it;
 /// the row buttons toggle, edit, delete and restore ([onEdit] opens the
 /// editor).
+///
+/// The list is one stop for Tab: the selected row, then its links and
+/// buttons. Focus on a row selects it; while focus is in the list it
+/// follows the selection, and it comes back to the selected row when a
+/// redraw or a closing dialog would leave it nowhere.
 ///
 /// Every text from a bookmark goes in as text, never as markup.
 Dispose mountList(Element root, AppState state, {required void Function(Bookmark) onEdit}) {
@@ -48,6 +54,9 @@ Dispose mountList(Element root, AppState state, {required void Function(Bookmark
         ..add(on(more, 'click', (_) => unawaited(state.loadMore())))
         ..add(delegate(filter, 'click', 'button', (_, _) => state.filterByTag(null)))
         ..add(delegate(list, 'click', '.row', (_, row) => state.select(_idOf(row))))
+        ..add(delegate(list, 'focusin', '.row', (_, row) => state.select(_idOf(row))))
+        // `close` does not bubble: listen while it goes down to the dialog.
+        ..add(on(document, 'close', (e) => _refocus(list, e.target), capture: true))
         ..add(delegate(list, 'click', 'button.tag', (_, tag) => state.filterByTag(tag.getAttribute('data-tag'))))
         ..add(delegate(list, 'click', 'button[data-action]', (_, button) => _act(state, button, onEdit))))
       .dispose;
@@ -84,10 +93,15 @@ void _renderFilter(HTMLElement filter, String? tag) => replaceChildren(filter, [
 ]);
 
 void _renderRows(HTMLElement list, List<Bookmark> items, int selected) {
+  final hadFocus = _holdsFocus(list);
   replaceChildren(list, [for (final b in items) bookmarkRow(b)]);
   _markSelected(list, selected, scroll: false);
+  if (hadFocus) _focusSelected(list);
 }
 
+/// Marks row [selected] of [list] and makes it, with its links and
+/// buttons, the list's only Tab stop. When focus is in the list, on
+/// another row, it moves to [selected].
 void _markSelected(HTMLElement list, int selected, {bool scroll = true}) {
   final rows = list.children;
   for (var i = 0; i < rows.length; i++) {
@@ -95,8 +109,37 @@ void _markSelected(HTMLElement list, int selected, {bool scroll = true}) {
     final on = i == selected;
     toggleClass(row, 'selected', on);
     setAttr(row, 'aria-current', on ? 'true' : null);
+    _setTabStop(row, on);
     if (on && scroll) row.scrollIntoView(ScrollIntoViewOptions(block: 'nearest'));
   }
+  final row = _selectedRow(list);
+  if (row != null && _holdsFocus(list) && !row.contains(document.activeElement)) focus(row, preventScroll: true);
+}
+
+void _setTabStop(Element row, bool on) {
+  final index = on ? '0' : '-1';
+  row.setAttribute('tabindex', index);
+  final controls = row.querySelectorAll('a, button');
+  for (var i = 0; i < controls.length; i++) {
+    (controls.item(i)! as Element).setAttribute('tabindex', index);
+  }
+}
+
+HTMLElement? _selectedRow(HTMLElement list) => list.querySelector('.row.selected') as HTMLElement?;
+
+bool _holdsFocus(HTMLElement list) => list.contains(document.activeElement);
+
+void _focusSelected(HTMLElement list) {
+  if (_selectedRow(list) case final row?) focus(row, preventScroll: true);
+}
+
+/// After [dialog] closes, focus goes back where it was. If that row was
+/// redrawn meanwhile, focus is left in the closed dialog (or nowhere), and
+/// the selected row takes it.
+void _refocus(HTMLElement list, EventTarget? dialog) {
+  final active = document.activeElement;
+  final lost = active == null || active == document.body || (dialog.isA<Node>() && (dialog! as Node).contains(active));
+  if (lost && list.getClientRects().length > 0) _focusSelected(list);
 }
 
 BookmarkId _idOf(Element row) => BookmarkId(int.parse(row.getAttribute('data-id')!));

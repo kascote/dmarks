@@ -148,14 +148,13 @@ void main() {
     expect(fired, ['run', 'flag', 'next', 'cancel']);
   });
 
-  test('plain keys do not fire on buttons, links and other controls', () {
+  test('on buttons and links only Enter and Space are kept back', () {
     final controls = [
       el('button'),
       el('a', attrs: {'href': '#x'}),
       el('input', attrs: {'type': 'checkbox'}),
-      el('input', attrs: {'type': 'radio'}),
       el('summary'),
-      el('div', attrs: {'role': 'tab', 'tabindex': '0'}),
+      el('div', attrs: {'role': 'button', 'tabindex': '0'}),
     ];
     // ignore: prefer_foreach (tear-offs of JS interop members are disallowed)
     for (final c in controls) {
@@ -164,21 +163,78 @@ void main() {
     shortcuts
       ..register('enter', record('enter'))
       ..register('space', record('space'))
-      ..register('k', record('k'))
-      ..register('mod+enter', record('run'))
-      ..register('escape', record('esc'));
+      ..register('mod+enter', record('run'));
     for (final c in controls) {
       expect(press(c, 'Enter'), isFalse);
       expect(press(c, ' '), isFalse);
-      press(c, 'k');
     }
     expect(fired, isEmpty);
+    shortcuts
+      ..register('k', record('k'))
+      ..register('/', record('/'))
+      ..register('arrowdown', record('down'));
+    for (final c in controls) {
+      expect(press(c, 'k'), isTrue);
+    }
+    press(controls.first, '/');
+    press(controls.first, 'ArrowDown');
     press(controls.first, 'Enter', ctrl: true);
-    press(controls.first, 'Escape');
-    expect(fired, ['run', 'esc']);
+    expect(fired, ['k', 'k', 'k', 'k', 'k', '/', 'down', 'run']);
     shortcuts.register('enter', record('opted'), inFields: true);
     press(controls.first, 'Enter');
     expect(fired.last, 'opted');
+  });
+
+  test('plain keys do not fire on widgets that read keys of their own', () {
+    final widgets = [
+      el('input', attrs: {'type': 'radio'}),
+      el('input', attrs: {'type': 'range'}),
+      el('select'),
+      el('div', attrs: {'role': 'tab', 'tabindex': '0'}),
+      el('div', attrs: {'role': 'option', 'tabindex': '0'}),
+    ];
+    // ignore: prefer_foreach (tear-offs of JS interop members are disallowed)
+    for (final w in widgets) {
+      root.appendChild(w);
+    }
+    shortcuts
+      ..register('k', record('k'))
+      ..register('arrowdown', record('down'))
+      ..register('enter', record('enter'))
+      ..register('mod+enter', record('run'))
+      ..register('escape', record('esc'));
+    for (final w in widgets) {
+      expect(press(w, 'k'), isFalse);
+      expect(press(w, 'ArrowDown'), isFalse);
+      press(w, 'Enter');
+    }
+    expect(fired, isEmpty);
+    press(widgets.first, 'Enter', ctrl: true);
+    press(widgets.first, 'Escape');
+    expect(fired, ['run', 'esc']);
+  });
+
+  test('a modal dialog takes the keys from registries outside it', () {
+    final dialog = el<HTMLDialogElement>('dialog', children: [el('p', text: 'Sure?')]);
+    root.appendChild(dialog);
+    final inside = Shortcuts(target: dialog, mac: false);
+    addTearDown(inside.dispose);
+    shortcuts.register('k', record('page'));
+    inside.register('k', record('dialog'));
+
+    dialog.showModal();
+    press(dialog, 'k');
+    press(root, 'k');
+    expect(fired, ['dialog'], reason: 'the page stands aside');
+
+    dialog.close();
+    press(root, 'k');
+    expect(fired, ['dialog', 'page']);
+
+    dialog.show(); // not modal: the page keeps its keys
+    press(root, 'k');
+    expect(fired, ['dialog', 'page', 'page']);
+    dialog.close();
   });
 
   test('keydown events that are not KeyboardEvents are ignored', () {

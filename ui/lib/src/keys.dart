@@ -8,37 +8,51 @@ import 'package:web/web.dart';
 import 'route.dart';
 import 'state.dart';
 
-/// The keyboard map, as `(keys, what it does)`, for the page's hint line.
-const keyHints = [
-  ('/', 'search'),
-  ('↑ ↓', 'move'),
-  ('Enter', 'open'),
-  ('e', 'edit'),
-  ('f', 'favorite'),
-  ('t', 'to read'),
-  ('d', 'delete'),
-  ('r', 'restore'),
-  ('Esc', 'clear'),
+/// The keyboard map for the shortcuts overlay: groups of `(keys, what
+/// they do)`, each key of `keys` separated by a space.
+const keyGroups = [
+  (
+    'Find and move',
+    [
+      ('/', 'Search'),
+      ('↑ ↓', 'Next, previous bookmark'),
+      ('j k', 'The same'),
+      ('Esc', 'Clear the search, then the tag'),
+      ('?', 'This list'),
+    ],
+  ),
+  (
+    'The selected bookmark',
+    [
+      ('Enter', 'Open'),
+      ('o', 'Open'),
+      ('e', 'Edit'),
+      ('f', 'Favorite'),
+      ('t', 'To read'),
+      ('d', 'Move to trash'),
+      ('r', 'Restore, in the trash'),
+    ],
+  ),
 ];
 
 /// The keyboard: `/` searches; ↑/↓ (or j/k) move the selection, also from
 /// the search field; Enter (or o) opens the selected bookmark with [open];
 /// e, f, t, d and r edit, favorite, mark to read, delete and restore it;
-/// Escape clears the search, then the tag filter, then leaves the field.
+/// Escape clears the search, then the tag filter, then leaves the field;
+/// `?` calls [help].
 ///
-/// Nothing fires while [modal] says a dialog is open. Keys are read from
-/// [target] (default: the document).
+/// Keys are read from [target] (default: the document). While a modal
+/// dialog is open none of them fire: the keys are the dialog's.
 Dispose bindKeys(
   AppState state, {
   required HTMLInputElement search,
   required void Function(Bookmark) open,
   required void Function(Bookmark) edit,
-  required bool Function() modal,
+  required void Function() help,
   EventTarget? target,
 }) {
   final keys = Shortcuts(target: target);
-  void key(String chord, void Function() run, {bool repeat = false}) =>
-      keys.register(chord, () => modal() ? null : run(), repeat: repeat);
+  void key(String chord, void Function() run, {bool repeat = false}) => keys.register(chord, run, repeat: repeat);
   void withCurrent(void Function(Bookmark) run) {
     if (state.current.peek() case final b?) run(b);
   }
@@ -66,8 +80,8 @@ Dispose bindKeys(
   key('t', () => withCurrent((b) => unawaited(state.toggleToRead(b))));
   key('d', () => withCurrent((b) => b.isDeleted ? null : unawaited(state.delete(b))));
   key('r', () => withCurrent((b) => b.isDeleted ? unawaited(state.restore(b)) : null));
-  // Not preventDefault: Escape must still close a dialog.
-  keys.register('escape', () => modal() ? null : _escape(state, search), preventDefault: false);
+  key('?', help);
+  key('escape', () => _escape(state, search));
 
   return (Disposer()
         ..add(keys.dispose)

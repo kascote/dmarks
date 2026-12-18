@@ -22,7 +22,7 @@ void main() {
         el('section', id: 'bookmarks'),
         el('section', id: 'tags'),
         el('section', id: 'bookmarklet'),
-        el('footer', id: 'keys'),
+        el('button', id: 'help'),
         el('div', id: 'toast'),
       ],
     );
@@ -51,6 +51,21 @@ void main() {
     state.type('dart x');
     expect(window.location.search, '?q=dart+x');
     expect(window.history.length, length + 1, reason: 'typing replaces it');
+    dispose();
+  });
+
+  test('? and the help button open the shortcuts', () async {
+    final state = AppState(Api(FakeServer([mark(1)]).send));
+    final dispose = mountApp(state);
+    await pumpQueue();
+    final help = $<HTMLDialogElement>('dialog.help');
+    document.body!.dispatchEvent(
+      KeyboardEvent('keydown', KeyboardEventInit(key: '?', bubbles: true, cancelable: true)),
+    );
+    expect(help.open, isTrue);
+    help.close();
+    $<HTMLElement>('#help').click();
+    expect(help.open, isTrue);
     dispose();
   });
 
