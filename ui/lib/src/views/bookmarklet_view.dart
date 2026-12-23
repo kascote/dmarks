@@ -2,7 +2,7 @@ import 'package:domkit/domkit.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'bookmarklet.dart';
+import '../state/bookmarklet.dart';
 
 /// The bookmarklet page in [root]: the two bookmarklets for the server at
 /// [origin], to drag to the bookmarks bar, and how to install them.

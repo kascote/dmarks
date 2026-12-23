@@ -6,11 +6,11 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
+import '../icons.dart';
+import '../state/format.dart';
+import '../state/route.dart';
+import '../state/state.dart';
 import 'bulk_bar.dart';
-import 'format.dart';
-import 'icons.dart';
-import 'route.dart';
-import 'state.dart';
 
 /// Renders the bookmark list of [state] into [root]: a heading that says
 /// what is shown (the view, or the picked tag with a button to drop it),

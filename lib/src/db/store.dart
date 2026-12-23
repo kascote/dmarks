@@ -161,15 +161,15 @@ final class Store {
 
   /// Renames tag [from] to [to]. If [to] exists, the two merge: its
   /// bookmarks gain [to] and [from] is gone. Bookmarks' `updated_at` does
-  /// not move: a tag's name is the tag's, not the bookmark's. Throws
-  /// [TagNotFound].
-  void renameTag(String from, String to) => transaction(() {
+  /// not move: a tag's name is the tag's, not the bookmark's. Returns
+  /// whether [from] was merged into an existing [to]. Throws [TagNotFound].
+  bool renameTag(String from, String to) => transaction(() {
     final fromId = _tagId(from) ?? (throw TagNotFound(from));
-    if (from == to) return;
+    if (from == to) return false;
     final toId = _tagId(to);
     if (toId == null) {
       _db.execute('UPDATE tags SET name = ? WHERE id = ?', [to, fromId]);
-      return;
+      return false;
     }
     _db
       ..execute(
@@ -178,6 +178,7 @@ final class Store {
         [toId, fromId],
       )
       ..execute('DELETE FROM tags WHERE id = ?', [fromId]);
+    return true;
   });
 
   /// Removes a tag from every bookmark. Throws [TagNotFound].

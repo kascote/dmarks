@@ -4,20 +4,20 @@ import 'package:domkit/domkit.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'bookmarklet_view.dart';
-import 'editor.dart';
-import 'help.dart';
-import 'info.dart';
+import 'dialogs/editor.dart';
+import 'dialogs/help.dart';
+import 'dialogs/merge_dialog.dart';
+import 'dialogs/prompt.dart';
+import 'dialogs/retag_dialog.dart';
 import 'keys.dart';
-import 'list_view.dart';
-import 'merge_dialog.dart';
-import 'prompt.dart';
-import 'retag_dialog.dart';
-import 'route.dart';
-import 'shell.dart';
-import 'sidebar.dart';
-import 'state.dart';
-import 'tags_view.dart';
+import 'state/info.dart';
+import 'state/route.dart';
+import 'state/state.dart';
+import 'views/bookmarklet_view.dart';
+import 'views/list_view.dart';
+import 'views/shell.dart';
+import 'views/sidebar.dart';
+import 'views/tags_view.dart';
 
 /// Mounts the whole page on the elements of `index.html` and starts it on
 /// the route in the page URL. The route and the URL stay in step: typing
@@ -59,17 +59,7 @@ Dispose mountApp(AppState state) {
         retag: () => unawaited(retag.open()),
       ),
     )
-    ..add(
-      effect(
-        () => _showView(
-          state.route.value.view,
-          bookmarks: bookmarks,
-          tags: tags,
-          bookmarklet: bookmarklet,
-          search: search,
-        ),
-      ),
-    )
+    ..add(effect(() => _showView(state.route.value.view, bookmarks: bookmarks, tags: tags, bookmarklet: bookmarklet)))
     ..add(effect(() => search.placeholder = _placeholder(state.route.value)))
     ..add(effect(() => _syncSearch(search, state.route.value.text)))
     ..add(_syncUrl(state))
@@ -105,7 +95,6 @@ void _showView(
   required HTMLElement bookmarks,
   required HTMLElement tags,
   required HTMLElement bookmarklet,
-  required HTMLInputElement search,
 }) {
   setBoolAttr(bookmarks, 'hidden', !view.listsBookmarks);
   setBoolAttr(tags, 'hidden', view != View.tags);

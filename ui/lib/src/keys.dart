@@ -5,8 +5,8 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'route.dart';
-import 'state.dart';
+import 'state/route.dart';
+import 'state/state.dart';
 
 /// The keyboard map for the shortcuts overlay: groups of `(keys, what
 /// they do)`, each key of `keys` separated by a space.

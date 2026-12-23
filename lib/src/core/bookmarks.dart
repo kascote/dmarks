@@ -64,8 +64,9 @@ final class Bookmarks {
 
   Bookmark removeTags(BookmarkId id, Iterable<String> tags) => _store.removeTags(id, normalizeTags(tags));
 
-  /// Renames a tag; renaming onto an existing tag merges the two.
-  void renameTag(String from, String to) => _store.renameTag(normalizeTag(from), normalizeTag(to));
+  /// Renames a tag; renaming onto an existing tag merges the two. Returns
+  /// whether it merged into an existing tag.
+  bool renameTag(String from, String to) => _store.renameTag(normalizeTag(from), normalizeTag(to));
 
   void deleteTag(String name) => _store.deleteTag(normalizeTag(name));
 

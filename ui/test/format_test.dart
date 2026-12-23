@@ -1,5 +1,4 @@
-import 'package:dmarks_ui/src/format.dart';
-import 'package:dmarks_ui/src/route.dart';
+import 'package:dmarks_ui/state.dart';
 import 'package:model/model.dart';
 import 'package:test/test.dart';
 
@@ -94,5 +93,14 @@ void main() {
     expect(matchingTags(tags, '').map((t) => t.name), ['css', 'dart', 'dev tools', 'darts']);
     expect(matchingTags(tags, 'DART').map((t) => t.name), ['dart', 'darts']);
     expect(matchingTags(tags, 'to dev').map((t) => t.name), ['dev tools']);
+  });
+
+  test('tagsAmong counts tags across bookmarks, most used first then by name', () {
+    final marks = [
+      mark(1, tags: ['b', 'a']),
+      mark(2, tags: ['c', 'b']),
+      mark(3, tags: ['a']),
+    ];
+    expect([for (final t in tagsAmong(marks)) (t.name, t.count)], [('a', 2), ('b', 2), ('c', 1)]);
   });
 }

@@ -3,9 +3,9 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'format.dart';
-import 'route.dart';
-import 'state.dart';
+import '../state/format.dart';
+import '../state/route.dart';
+import '../state/state.dart';
 
 /// The sidebar in [root]: the list views with their counts; the tags of
 /// the bookmarks listed, each with how many of them have it, most first,

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:dmarks_ui/src/api.dart';
+import 'package:dmarks_ui/state.dart';
 import 'package:model/model.dart';
 
 /// An in-memory stand-in for the dmarks API, as a [Send]: enough of the

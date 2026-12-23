@@ -5,10 +5,10 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'api.dart';
-import 'edit.dart';
-import 'state.dart';
-import 'tag_field.dart';
+import '../state/api.dart';
+import '../state/edit.dart';
+import '../state/state.dart';
+import '../tag_field.dart';
 
 /// The bookmark editor: a modal `<dialog>` for the URL, title, description
 /// and tags, saved explicitly. Only changed fields are sent. A failed save

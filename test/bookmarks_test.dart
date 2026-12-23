@@ -229,11 +229,12 @@ void main() {
     test('rename, and rename onto an existing tag merges', () {
       final a = add('https://a.example/', tags: ['dev', 'dart']);
       final b = add('https://b.example/', tags: ['development']);
-      marks.renameTag('Dev', 'Development');
+      expect(marks.renameTag('Dev', 'Development'), isTrue);
       expect(marks.get(a.id).tags, ['dart', 'development']);
       expect(marks.get(b.id).tags, ['development']);
       expect([for (final t in marks.tags()) (t.name, t.count)], [('dart', 1), ('development', 2)]);
-      marks.renameTag('dart', 'Dart Lang');
+      expect(marks.renameTag('dart', 'Dart Lang'), isFalse);
+      expect(marks.renameTag('dart lang', 'Dart Lang'), isFalse);
       expect(marks.get(a.id).tags, ['dart lang', 'development']);
       expect(marks.get(a.id).updatedAt, a.updatedAt);
       expect(() => marks.renameTag('nope', 'x'), throwsA(isA<TagNotFound>()));

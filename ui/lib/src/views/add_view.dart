@@ -4,8 +4,8 @@ import 'package:domkit/domkit.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'add.dart';
-import 'tag_field.dart';
+import '../state/add.dart';
+import '../tag_field.dart';
 
 /// The `/add` page in [root]: a form prefilled from [request], or from the
 /// bookmark the URL already has. Enter saves (from any field but the

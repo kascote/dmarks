@@ -6,8 +6,8 @@ import 'package:shelf/shelf.dart';
 import '../core/bookmarks.dart';
 import 'json.dart';
 
-/// The JSON API under `/api/`, what the web UI uses: one bookmark at a time,
-/// and tags. Import, validation, purge, backup and bulk changes are not
+/// The JSON API under `/api/`, what the web UI uses: bookmarks (one at a
+/// time or in bulk) and tags. Import, validation, purge and backup are not
 /// here; they are CLI commands.
 ///
 /// | Method and path                      | Body                  | Answer          |
@@ -78,7 +78,10 @@ final class _Api {
       'GET': (_) => jsonResponse(200, [for (final t in _marks.tags()) t.toJson()]),
     },
     ['tags', final name] => {
-      'PATCH': (r) async => _noContent(_marks.renameTag(name, _newTagName(await readJson(r)))),
+      'PATCH': (r) async {
+        _marks.renameTag(name, _newTagName(await readJson(r)));
+        return Response(204);
+      },
       'DELETE': (_) => _noContent(_marks.deleteTag(name)),
     },
     _ => null,

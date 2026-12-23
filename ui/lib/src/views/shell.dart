@@ -2,7 +2,7 @@ import 'package:domkit/domkit.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'state.dart';
+import '../state/state.dart';
 
 /// Shows [AppState.notice] in [root]: its text, its action button and a
 /// close button.

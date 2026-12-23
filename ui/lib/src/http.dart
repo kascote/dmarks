@@ -5,7 +5,7 @@ import 'dart:js_interop';
 import 'package:model/model.dart';
 import 'package:web/web.dart';
 
-import 'api.dart';
+import 'state/api.dart';
 
 /// [Send] over the browser's `fetch`, to the server the page came from.
 /// Bodies go out as JSON with `Content-Type: application/json` (the server

@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:domkit/domkit.dart';
 import 'package:model/model.dart';
-import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'format.dart';
+import '../state/format.dart';
+import 'dialog.dart';
 
 /// A modal `<dialog>` that asks which name a merge of tags keeps: one of
 /// theirs (the most used one first, and chosen) or a new one, and says
@@ -13,16 +13,16 @@ import 'format.dart';
 class MergeDialog {
   /// Builds the dialog inside [parent] (it starts closed).
   new(Element parent) {
-    parent.appendChild(_dialog);
-    _scope
-      ..add(() => _dialog.remove())
+    _modal = ModalDialog(parent, _dialog);
+    _modal.scope
       ..add(on(_form, 'submit', _submit))
       ..add(on(_form, 'change', (_) => _update()))
       ..add(on(_name, 'input', (_) => _update()))
       ..add(on(_name, 'focus', (_) => _choose(_newRadio)))
-      ..add(on(_cancel, 'click', (_) => _finish(null)))
-      ..add(on(_dialog, 'close', (_) => _dialog.open ? null : _finish(null)));
+      ..add(on(_cancel, 'click', (_) => _modal.finish(null)));
   }
+
+  late final ModalDialog<String> _modal;
 
   late final HTMLDialogElement _dialog = el(
     'dialog',
@@ -64,27 +64,20 @@ class MergeDialog {
   final HTMLElement _error = el('p', classes: ['form-error'], attrs: {'role': 'alert'});
   final HTMLButtonElement _cancel = el('button', attrs: {'type': 'button'}, text: 'Cancel');
   final HTMLButtonElement _ok = el('button', classes: ['primary'], attrs: {'type': 'submit'});
-  final Disposer _scope = Disposer();
-  Completer<String?>? _answer;
   List<Tag> _tags = const [];
 
-  bool get isOpen => _dialog.open;
+  bool get isOpen => _modal.isOpen;
 
   /// Asks which name [tags] (two or more) merge into; completes with it,
   /// normalized, or `null` when cancelled.
-  Future<String?> ask(List<Tag> tags) {
-    _finish(null);
-    final answer = _answer = Completer<String?>();
+  Future<String?> ask(List<Tag> tags) => _modal.open(() {
     _tags = [...tags]..sort((a, b) => b.count.compareTo(a.count));
     _title.textContent = 'Merge ${tags.length} tags';
     replaceChildren(_choices, [for (final t in _tags) _choice(t)]);
     _name.value = '';
     _error.textContent = '';
     _choose(_choices.querySelector('input')! as HTMLInputElement);
-    _dialog.showModal();
-    focus(_ok);
-    return answer.future;
-  }
+  }, afterShow: () => focus(_ok));
 
   HTMLElement _choice(Tag t) => el(
     'label',
@@ -128,21 +121,11 @@ class MergeDialog {
     e.preventDefault();
     try {
       final keep = normalizeTag(_kept());
-      _finish(keep);
+      _modal.finish(keep);
     } on InvalidTag catch (error) {
       _error.textContent = error.message;
     }
   }
 
-  void _finish(String? value) {
-    final answer = _answer;
-    _answer = null;
-    if (_dialog.open) _dialog.close();
-    if (answer != null && !answer.isCompleted) answer.complete(value);
-  }
-
-  void dispose() {
-    _finish(null);
-    _scope.dispose();
-  }
+  void dispose() => _modal.dispose();
 }

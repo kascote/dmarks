@@ -6,8 +6,8 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'format.dart';
-import 'state.dart';
+import '../state/format.dart';
+import '../state/state.dart';
 
 /// Where the groups found not to be the same are kept, in this browser.
 const notAlikeKey = 'dmarks.notAlike';

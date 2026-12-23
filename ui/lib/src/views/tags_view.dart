@@ -5,12 +5,12 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
+import '../dialogs/merge_dialog.dart';
+import '../dialogs/prompt.dart';
+import '../icons.dart';
+import '../state/format.dart';
+import '../state/state.dart';
 import 'alike_view.dart';
-import 'format.dart';
-import 'icons.dart';
-import 'merge_dialog.dart';
-import 'prompt.dart';
-import 'state.dart';
 
 /// The columns the tag table sorts by.
 enum _By { name, count, last }

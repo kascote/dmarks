@@ -2,7 +2,7 @@ import 'package:domkit/domkit.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'keys.dart';
+import '../keys.dart';
 
 /// The keyboard shortcuts, in a modal `<dialog>` over the page. `?` or
 /// Escape closes it, as does its Close button.

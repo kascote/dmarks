@@ -1,7 +1,5 @@
 import 'dart:io';
 
-import '../core/bookmarks.dart';
-import '../db/store.dart';
 import '../import/import_file.dart';
 import '../import/summary.dart';
 import 'db_command.dart';
@@ -43,7 +41,7 @@ class ImportCommand extends DbCommand {
   String get invocation => 'dmarks import <file> [options]';
 
   @override
-  int run() {
+  Future<int> run() async {
     if (args.rest.length != 1) usageException('Give one file to import.');
     final path = args.rest.single;
     final tags = tagArgs(args.multiOption('tag'));
@@ -57,20 +55,18 @@ class ImportCommand extends DbCommand {
     }
 
     final format = args.option('format');
-    final ImportSummary summary;
     final ImportFormat used;
-    final db = openDb();
+    final List<ImportEntry> entries;
     try {
       used = format == null ? detectFormat(text) : ImportFormat.values.byName(format);
-      summary = Bookmarks(Store(db)).import(parseImportFile(text, used), tags: tags);
+      entries = parseImportFile(text, used);
     } on ImportFileError catch (e) {
       stderr
         ..writeln(e.message)
         ..writeln('Nothing was imported.');
       return 1;
-    } finally {
-      db.close();
     }
+    final summary = await withBookmarks((marks) => marks.import(entries, tags: tags));
     _report(path, used, summary);
     return 0;
   }

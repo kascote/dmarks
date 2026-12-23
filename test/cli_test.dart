@@ -104,6 +104,7 @@ Future<void> main() async {
       expect(r.code, 1);
       expect(r.err, contains('Not a Pinboard export'));
       expect(r.err, contains('Nothing was imported'));
+      expect(File(db).existsSync(), isFalse);
       expect(count(), 0);
     });
 

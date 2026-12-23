@@ -5,9 +5,9 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'format.dart';
-import 'route.dart';
-import 'state.dart';
+import '../state/format.dart';
+import '../state/route.dart';
+import '../state/state.dart';
 
 /// The bar at the foot of the list while bookmarks are checked: how many,
 /// a button to check every bookmark that matches (past those listed), and

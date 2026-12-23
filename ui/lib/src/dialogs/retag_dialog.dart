@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:domkit/domkit.dart';
 import 'package:model/model.dart';
-import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import 'format.dart';
-import 'state.dart';
+import '../state/format.dart';
+import '../state/state.dart';
+import 'dialog.dart';
 
 /// What happens to one tag of the bookmarks being changed.
 enum _Plan { keep, on, off }
@@ -36,19 +36,18 @@ final class _Row {
 class RetagDialog {
   /// Builds the dialog inside [parent] (it starts closed).
   new(Element parent, this._state) {
-    parent.appendChild(_dialog);
-    _scope
-      ..add(() => _dialog.remove())
+    _modal = ModalDialog(parent, _dialog);
+    _modal.scope
       ..add(delegate(_list, 'click', 'button[data-tag]', (_, b) => _cycle(b.getAttribute('data-tag')!)))
       ..add(on(_input, 'keydown', (e) => _inputKey(e as KeyboardEvent)))
       ..add(on(_input, 'input', (_) => _error.textContent = ''))
       ..add(on(_dialog, 'keydown', (e) => _dialogKey(e as KeyboardEvent)))
       ..add(on(_ok, 'click', (_) => _apply()))
-      ..add(on(_cancel, 'click', (_) => _finish(null)))
-      ..add(on(_dialog, 'close', (_) => _dialog.open ? null : _finish(null)));
+      ..add(on(_cancel, 'click', (_) => _modal.finish(null)));
   }
 
   final AppState _state;
+  late final ModalDialog<({List<String> add, List<String> remove})> _modal;
   late final HTMLDialogElement _dialog = el(
     'dialog',
     classes: ['retag'],
@@ -82,12 +81,10 @@ class RetagDialog {
   final HTMLElement _summary = el('p', classes: ['summary'], attrs: {'aria-live': 'polite'});
   final HTMLButtonElement _cancel = el('button', attrs: {'type': 'button'}, text: 'Cancel');
   final HTMLButtonElement _ok = el('button', classes: ['primary'], attrs: {'type': 'button'});
-  final Disposer _scope = Disposer();
-  Completer<({List<String> add, List<String> remove})?>? _answer;
   List<_Row> _rows = [];
   int _n = 0;
 
-  bool get isOpen => _dialog.open;
+  bool get isOpen => _modal.isOpen;
 
   /// Asks what to do with the tags of the checked bookmarks, then does it.
   Future<void> open() async {
@@ -101,9 +98,7 @@ class RetagDialog {
   /// Asks what to do with [tags], each with how many of [n] bookmarks have
   /// it; completes with the tags to add and to remove, or `null` when
   /// cancelled.
-  Future<({List<String> add, List<String> remove})?> ask(List<Tag> tags, int n) {
-    _finish(null);
-    final answer = _answer = Completer();
+  Future<({List<String> add, List<String> remove})?> ask(List<Tag> tags, int n) => _modal.open(() {
     _n = n;
     _rows = [for (final t in tags) _Row(t.name, t.count)];
     final some = n == 1 ? 'it' : 'all ${formatCount(n)}';
@@ -117,10 +112,7 @@ class RetagDialog {
     ]);
     replaceChildren(_list, [for (final r in _rows) _rowButton(r)]);
     _update();
-    _dialog.showModal();
-    focus(_input);
-    return answer.future;
-  }
+  }, afterShow: () => focus(_input));
 
   HTMLElement _rowButton(_Row r) {
     final b = el<HTMLElement>(
@@ -232,31 +224,11 @@ class RetagDialog {
 
   void _apply() {
     if (_ok.disabled) return;
-    _finish((add: [for (final r in _planned(_Plan.on)) r.name], remove: [for (final r in _planned(_Plan.off)) r.name]));
+    _modal.finish((
+      add: [for (final r in _planned(_Plan.on)) r.name],
+      remove: [for (final r in _planned(_Plan.off)) r.name],
+    ));
   }
 
-  void _finish(({List<String> add, List<String> remove})? value) {
-    final answer = _answer;
-    _answer = null;
-    if (_dialog.open) _dialog.close();
-    if (answer != null && !answer.isCompleted) answer.complete(value);
-  }
-
-  void dispose() {
-    _finish(null);
-    _scope.dispose();
-  }
-}
-
-/// The tags on [marks], with how many of them have each, most first.
-List<Tag> tagsAmong(List<Bookmark> marks) {
-  final counts = <String, int>{};
-  for (final b in marks) {
-    for (final t in b.tags) {
-      counts[t] = (counts[t] ?? 0) + 1;
-    }
-  }
-  final names = counts.keys.toList()
-    ..sort((a, b) => counts[a] == counts[b] ? a.compareTo(b) : counts[b]!.compareTo(counts[a]!));
-  return [for (final n in names) Tag(n, counts[n]!)];
+  void dispose() => _modal.dispose();
 }

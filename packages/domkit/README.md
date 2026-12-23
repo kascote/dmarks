@@ -46,8 +46,8 @@ Notes:
   controls).
 - `bindList` re-renders every child on each change; no diffing.
 
-Deliberately does not: render templates, diff a virtual DOM, manage
-components, or know anything about regx.
+Deliberately does not: render templates, diff a virtual DOM, or manage
+components.
 
 - Platform: browser only (depends on `web`, `observe`).
 - Tests: `dart test -p chrome`

@@ -9,7 +9,7 @@ final class Tag {
       name,
       count,
       lastUsed: switch (json['lastUsed']) {
-        final String at => DateTime.parse(at),
+        final String at => DateTime.parse(at).toUtc(),
         _ => null,
       },
       oftenWith: switch (json['oftenWith']) {

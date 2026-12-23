@@ -115,13 +115,7 @@ class _RenameTag extends DbCommand {
     if (args.rest.length != 2) usageException('Give the tag to rename and its new name.');
     final from = tagArg(args.rest[0]);
     final to = tagArg(args.rest[1]);
-    final merged = await withBookmarks(
-      (marks) => marks.transaction(() {
-        final existed = marks.tags().any((t) => t.name == to);
-        marks.renameTag(from, to);
-        return existed && from != to;
-      }),
-    );
+    final merged = await withBookmarks((marks) => marks.renameTag(from, to));
     stdout.writeln(merged ? 'Merged "$from" into "$to".' : 'Renamed "$from" to "$to".');
     return 0;
   }

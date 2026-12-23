@@ -1,4 +1,4 @@
-import 'package:dmarks_ui/src/info.dart';
+import 'package:dmarks_ui/state.dart';
 import 'package:test/test.dart';
 
 void main() {

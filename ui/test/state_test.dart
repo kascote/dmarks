@@ -1,7 +1,4 @@
-import 'package:dmarks_ui/src/api.dart';
-import 'package:dmarks_ui/src/edit.dart';
-import 'package:dmarks_ui/src/route.dart';
-import 'package:dmarks_ui/src/state.dart';
+import 'package:dmarks_ui/state.dart';
 import 'package:model/model.dart';
 import 'package:test/test.dart';
 

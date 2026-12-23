@@ -138,3 +138,16 @@ List<Tag> matchingTags(List<Tag> tags, String text) {
       if (words.every(t.name.contains)) t,
   ]..sort((a, b) => a.count != b.count ? b.count.compareTo(a.count) : a.name.compareTo(b.name));
 }
+
+/// The tags on [marks], with how many of them have each, most first.
+List<Tag> tagsAmong(List<Bookmark> marks) {
+  final counts = <String, int>{};
+  for (final b in marks) {
+    for (final t in b.tags) {
+      counts[t] = (counts[t] ?? 0) + 1;
+    }
+  }
+  final names = counts.keys.toList()
+    ..sort((a, b) => counts[a] == counts[b] ? a.compareTo(b) : counts[b]!.compareTo(counts[a]!));
+  return [for (final n in names) Tag(n, counts[n]!)];
+}
