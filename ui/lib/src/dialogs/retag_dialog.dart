@@ -4,6 +4,7 @@ import 'package:domkit/domkit.dart';
 import 'package:model/model.dart';
 import 'package:web/web.dart';
 
+import '../forms.dart';
 import '../state/format.dart';
 import '../state/state.dart';
 import 'dialog.dart';
@@ -41,7 +42,7 @@ class RetagDialog {
       ..add(delegate(_list, 'click', 'button[data-tag]', (_, b) => _cycle(b.getAttribute('data-tag')!)))
       ..add(on(_input, 'keydown', (e) => _inputKey(e as KeyboardEvent)))
       ..add(on(_input, 'input', (_) => _error.textContent = ''))
-      ..add(on(_dialog, 'keydown', (e) => _dialogKey(e as KeyboardEvent)))
+      ..add(onModEnter(_dialog, _apply))
       ..add(on(_ok, 'click', (_) => _apply()))
       ..add(on(_cancel, 'click', (_) => _modal.finish(null)));
   }
@@ -150,7 +151,7 @@ class RetagDialog {
 
   void _cycle(String name) {
     final r = _rows.firstWhere((r) => r.name == name);
-    final b = _list.querySelector('[data-tag="${_quoted(name)}"]')! as HTMLElement;
+    final b = _list.querySelector('[data-tag="${escapeAttr(name)}"]')! as HTMLElement;
     if (r.isNew) {
       _rows.remove(r);
       b.remove();
@@ -166,19 +167,10 @@ class RetagDialog {
     _update();
   }
 
-  static String _quoted(String name) => name.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
-
   void _inputKey(KeyboardEvent e) {
     if (e.key != 'Enter' || e.isComposing || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
     _add();
-  }
-
-  void _dialogKey(KeyboardEvent e) {
-    if (e.key == 'Enter' && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      _apply();
-    }
   }
 
   /// Puts the typed tag on all of them: a new row, or one already there.
@@ -195,7 +187,7 @@ class RetagDialog {
     final there = _rows.where((r) => r.name == name).firstOrNull;
     if (there != null) {
       there.plan = _Plan.on;
-      _paint(_list.querySelector('[data-tag="${_quoted(name)}"]')! as HTMLElement, there);
+      _paint(_list.querySelector('[data-tag="${escapeAttr(name)}"]')! as HTMLElement, there);
     } else {
       final r = _Row(name, 0, isNew: true);
       _rows.add(r);

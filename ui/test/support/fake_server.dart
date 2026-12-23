@@ -52,7 +52,7 @@ final class FakeServer {
       return (status: status, body: const ApiError('Failed on purpose').toJson());
     }
     try {
-      return (status: 200, body: _route(request.method, segments, uri, request.body));
+      return _route(request.method, segments, uri, request.body);
     } on DmarksException catch (e) {
       final status = switch (e) {
         BookmarkExists() => 409,
@@ -63,34 +63,51 @@ final class FakeServer {
     }
   }
 
-  Object? _route(String method, List<String> path, Uri uri, Object? body) => switch ((method, path)) {
-    ('GET', ['info']) => {'version': '0.1.0', 'sqlite': '3.51.0'},
-    ('GET', ['stats']) => _stats().toJson(),
-    ('GET', ['tags']) => [for (final t in _tags()) t.toJson()],
-    ('PATCH', ['tags', final name]) => _renameTag(name, (body! as Map)['name'] as String),
-    ('DELETE', ['tags', final name]) => _deleteTag(name),
-    ('POST', ['bookmarks']) => _add(NewBookmark.fromJson(body)).toJson(),
-    ('GET', ['bookmarks']) => _query(BookmarkQuery.fromParams(uri.queryParametersAll)).toJson((b) => b.toJson()),
-    ('GET', ['bookmarks', 'tags']) => [
-      for (final t in _tagsOf(BookmarkQuery.fromParams(uri.queryParametersAll))) {'name': t.name, 'count': t.count},
-    ],
-    ('POST', ['bookmarks', 'bulk']) => {
-      'ids': [for (final id in _bulk(BulkEdit.fromJson(body))) id.value],
-    },
-    ('GET', ['bookmarks', final id]) => _get(id).toJson(),
-    ('PATCH', ['bookmarks', final id]) => _patch(_get(id), BookmarkPatch.fromJson(body)).toJson(),
-    ('DELETE', ['bookmarks', final id]) => _put(_get(id), deletedAt: _now).toJson(),
-    ('POST', ['bookmarks', final id, 'restore']) => _put(_get(id), deletedAt: null).toJson(),
-    ('POST', ['bookmarks', final id, 'tags']) => _put(
-      _get(id),
-      tags: {..._get(id).tags, ...normalizeTags(((body! as Map)['tags'] as List).cast<String>())},
-    ).toJson(),
-    ('DELETE', ['bookmarks', final id, 'tags', final tag]) => _put(
-      _get(id),
-      tags: _get(id).tags.where((t) => t != tag),
-    ).toJson(),
+  Reply _route(String method, List<String> path, Uri uri, Object? body) => switch ((method, path)) {
+    ('GET', ['info']) => (status: 200, body: const ServerInfo(version: '0.1.0', sqlite: '3.51.0').toJson()),
+    ('GET', ['stats']) => (status: 200, body: _stats().toJson()),
+    ('GET', ['tags']) => (status: 200, body: [for (final t in _tags()) t.toJson()]),
+    ('PATCH', ['tags', final name]) => _noContent(() => _renameTag(name, (body! as Map)['name'] as String)),
+    ('DELETE', ['tags', final name]) => _noContent(() => _deleteTag(name)),
+    ('POST', ['bookmarks']) => (status: 201, body: _add(NewBookmark.fromJson(body)).toJson()),
+    ('GET', ['bookmarks']) => (
+      status: 200,
+      body: _query(BookmarkQuery.fromParams(uri.queryParametersAll)).toJson((b) => b.toJson()),
+    ),
+    ('GET', ['bookmarks', 'tags']) => (
+      status: 200,
+      body: [
+        for (final t in _tagsOf(BookmarkQuery.fromParams(uri.queryParametersAll))) {'name': t.name, 'count': t.count},
+      ],
+    ),
+    ('POST', ['bookmarks', 'bulk']) => (
+      status: 200,
+      body: {
+        'ids': [for (final id in _bulk(BulkEdit.fromJson(body))) id.value],
+      },
+    ),
+    ('GET', ['bookmarks', final id]) => (status: 200, body: _get(id).toJson()),
+    ('PATCH', ['bookmarks', final id]) => (status: 200, body: _patch(_get(id), BookmarkPatch.fromJson(body)).toJson()),
+    ('DELETE', ['bookmarks', final id]) => (status: 200, body: _put(_get(id), deletedAt: _now).toJson()),
+    ('POST', ['bookmarks', final id, 'restore']) => (status: 200, body: _put(_get(id), deletedAt: null).toJson()),
+    ('POST', ['bookmarks', final id, 'tags']) => (
+      status: 200,
+      body: _put(
+        _get(id),
+        tags: {..._get(id).tags, ...normalizeTags(((body! as Map)['tags'] as List).cast<String>())},
+      ).toJson(),
+    ),
+    ('DELETE', ['bookmarks', final id, 'tags', final tag]) => (
+      status: 200,
+      body: _put(_get(id), tags: _get(id).tags.where((t) => t != tag)).toJson(),
+    ),
     _ => throw StateError('FakeServer: no route for $method /api/${path.join('/')}'),
   };
+
+  static Reply _noContent(void Function() run) {
+    run();
+    return (status: 204, body: null);
+  }
 
   static final _now = DateTime.utc(2026, 1, 2);
 
@@ -175,8 +192,25 @@ final class FakeServer {
     final matches = [
       for (final b in _marks.values)
         if (_matches(b, q)) b,
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    ]..sort((a, b) => _compare(a, b, q.sort));
     return Page(matches.skip(q.offset).take(q.limit).toList(), matches.length);
+  }
+
+  static int _compare(Bookmark a, Bookmark b, BookmarkSort sort) => switch (sort) {
+    BookmarkSort.created || BookmarkSort.relevance => _desc(a.createdAt, b.createdAt, a.id, b.id),
+    BookmarkSort.updated => _desc(a.updatedAt, b.updatedAt, a.id, b.id),
+    BookmarkSort.title => _byTitle(a, b),
+  };
+
+  static int _desc(DateTime a, DateTime b, BookmarkId idA, BookmarkId idB) {
+    final byTime = b.compareTo(a);
+    return byTime != 0 ? byTime : idB.value.compareTo(idA.value);
+  }
+
+  static int _byTitle(Bookmark a, Bookmark b) {
+    if (a.title.isEmpty != b.title.isEmpty) return a.title.isEmpty ? 1 : -1;
+    final byTitle = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    return byTitle != 0 ? byTitle : a.id.value.compareTo(b.id.value);
   }
 
   List<Tag> _tagsOf(BookmarkQuery q) {
@@ -198,12 +232,14 @@ final class FakeServer {
       BookmarkState.all => true,
     };
     final haystack = [b.title, b.url, b.description, ...b.tags].join(' ').toLowerCase();
+    final tagsOk =
+        q.tags.isEmpty || (q.tagMatch == TagMatch.all ? q.tags.every(b.tags.contains) : q.tags.any(b.tags.contains));
     return stateOk &&
         (q.url == null || b.url == canonicalUrl(q.url!)) &&
         (q.toRead == null || b.toRead == q.toRead) &&
         (q.favorite == null || b.favorite == q.favorite) &&
         (q.invalid == null || b.isInvalid == q.invalid) &&
-        q.tags.every(b.tags.contains) &&
+        tagsOk &&
         q.words.every((w) => haystack.contains(w.toLowerCase()));
   }
 

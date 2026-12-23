@@ -7,20 +7,8 @@ import 'api.dart';
 import 'checks.dart';
 import 'edit.dart';
 import 'format.dart';
+import 'notices.dart';
 import 'route.dart';
-
-/// A short message for the toast: what just happened, maybe with one
-/// action such as Undo.
-final class Notice {
-  const new(this.text, {this.action, this.error = false});
-
-  final String text;
-  final ({String label, void Function() run})? action;
-  final bool error;
-
-  @override
-  String toString() => 'Notice($text)';
-}
 
 /// Everything the page shows, as signals, and every change a person can
 /// make. No DOM here: the views bind to these signals and call these
@@ -32,16 +20,17 @@ final class Notice {
 /// one in flight.
 class AppState {
   new(
-    this.api, {
+    this._api, {
     this.debounce = const Duration(milliseconds: 150),
     this.pageSize = BookmarkQuery.defaultLimit,
-    this.noticeFor = const Duration(seconds: 6),
-  });
+    Duration noticeFor = const Duration(seconds: 6),
+  }) : notices = Notices(showFor: noticeFor);
 
-  final Api api;
+  final Api _api;
   final Duration debounce;
   final int pageSize;
-  final Duration noticeFor;
+
+  final Notices notices;
 
   final Signal<Route> route = Signal(const Route());
 
@@ -65,7 +54,7 @@ class AppState {
   /// [items]), with how many of those have each, most first.
   final shownTags = Signal<List<Tag>>(const []);
 
-  final notice = Signal<Notice?>(null);
+  ReadonlySignal<Notice?> get notice => notices.current;
 
   /// The bookmarks checked to act on at once.
   late final checks = Checks(items, total);
@@ -80,13 +69,15 @@ class AppState {
   });
 
   Timer? _typing;
-  Timer? _noticeTimer;
   Completer<void>? _cancel;
   int _generation = 0;
 
   /// The route [items] were loaded for, and as its URL query.
   Route _shownRoute = const Route();
   String? _shown;
+
+  /// Loads the server's versions.
+  Future<ServerInfo> loadInfo() => _api.info();
 
   /// Shows [start] and loads the counts and the tags.
   void start(Route start) {
@@ -142,14 +133,14 @@ class AppState {
   }
 
   Future<void> toggleFavorite(Bookmark b) =>
-      _change(() => api.update(b.id, BookmarkPatch(favorite: !b.favorite)), _replace);
+      _change(() => _api.update(b.id, BookmarkPatch(favorite: !b.favorite)), _replace);
 
-  Future<void> toggleToRead(Bookmark b) => _change(() => api.update(b.id, BookmarkPatch(toRead: !b.toRead)), _replace);
+  Future<void> toggleToRead(Bookmark b) => _change(() => _api.update(b.id, BookmarkPatch(toRead: !b.toRead)), _replace);
 
   /// Moves [b] to the trash, with an Undo that brings it back in place.
-  Future<void> delete(Bookmark b) => _change(() => api.delete(b.id), (deleted) {
+  Future<void> delete(Bookmark b) => _change(() => _api.delete(b.id), (deleted) {
     final at = _remove(b.id);
-    _notify(
+    notices.show(
       Notice(
         'Moved “${displayTitle(b)}” to the trash',
         action: (label: 'Undo', run: () => unawaited(_undoDelete(deleted, at))),
@@ -158,35 +149,35 @@ class AppState {
   });
 
   /// Takes [b] out of the trash.
-  Future<void> restore(Bookmark b) => _change(() => api.restore(b.id), (restored) {
+  Future<void> restore(Bookmark b) => _change(() => _api.restore(b.id), (restored) {
     if (route.peek().view == View.trash) {
       _remove(b.id);
     } else {
       _replace(restored);
     }
-    _notify(Notice('Restored “${displayTitle(b)}”'));
+    notices.show(Notice('Restored “${displayTitle(b)}”'));
   });
 
   /// Saves [edit] to [b]. Throws an [ApiException] for the edit form to
   /// show (such as a URL another bookmark has); other failures too.
   Future<void> save(Bookmark b, Edit edit) async {
-    final saved = await edit.save(api, b.id);
+    final saved = await edit.save(_api, b.id);
     if (saved == null) return;
     _replace(saved);
     refreshCounts();
   }
 
   /// Renames tag [from] to [to] (merging with [to] if it exists).
-  Future<bool> renameTag(String from, String to) => _tagChange(() => api.renameTag(from, to), () {
+  Future<bool> renameTag(String from, String to) => _tagChange(() => _api.renameTag(from, to), () {
     final name = normalizeTag(to);
     _retag({from}, name);
-    _notify(Notice('Renamed “$from” to “$name”'));
+    notices.show(Notice('Renamed “$from” to “$name”'));
   });
 
   /// Removes tag [name] from every bookmark.
-  Future<bool> deleteTag(String name) => _tagChange(() => api.deleteTag(name), () {
+  Future<bool> deleteTag(String name) => _tagChange(() => _api.deleteTag(name), () {
     _retag({name}, null);
-    _notify(Notice('Deleted tag “$name”'));
+    notices.show(Notice('Deleted tag “$name”'));
   });
 
   /// Merges every tag of [names] into [into]: one of them, or a new name.
@@ -196,12 +187,12 @@ class AppState {
     return _tagChange(
       () async {
         for (final from in names) {
-          if (from != name) await api.renameTag(from, name);
+          if (from != name) await _api.renameTag(from, name);
         }
       },
       () {
         _retag(names.toSet(), name);
-        _notify(Notice('Merged ${names.length} tags into “$name”'));
+        notices.show(Notice('Merged ${names.length} tags into “$name”'));
       },
     );
   }
@@ -211,12 +202,12 @@ class AppState {
   Future<bool> deleteTags(List<String> names) => _tagChange(
     () async {
       for (final name in names) {
-        await api.deleteTag(name);
+        await _api.deleteTag(name);
       }
     },
     () {
       _retag(names.toSet(), null);
-      _notify(Notice(names.length == 1 ? 'Deleted tag “${names.single}”' : 'Deleted ${names.length} tags'));
+      notices.show(Notice(names.length == 1 ? 'Deleted tag “${names.single}”' : 'Deleted ${names.length} tags'));
     },
   );
 
@@ -267,13 +258,15 @@ class AppState {
   /// same bookmarks.
   Future<bool> _apply(BulkEdit edit, String Function(int) done, {Future<bool> Function(List<BookmarkId>)? undo}) async {
     try {
-      final ids = await api.bulk(edit);
+      final ids = await _api.bulk(edit);
       if (edit.change.trash != null) checks.clear();
-      _notify(Notice(done(ids.length), action: undo == null ? null : (label: 'Undo', run: () => unawaited(undo(ids)))));
+      notices.show(
+        Notice(done(ids.length), action: undo == null ? null : (label: 'Undo', run: () => unawaited(undo(ids)))),
+      );
       await reload();
       return true;
     } on ApiException catch (e) {
-      _notify(Notice(e.message, error: true));
+      notices.error(e.message);
       return false;
     } finally {
       refreshCounts();
@@ -282,18 +275,15 @@ class AppState {
 
   /// Loads [stats] and [tags] again; a failure leaves them as they were.
   void refreshCounts() {
-    unawaited(_quietly(() async => stats.value = await api.stats()));
-    unawaited(_quietly(() async => tags.value = await api.tags()));
+    unawaited(_quietly(() async => stats.value = await _api.stats()));
+    unawaited(_quietly(() async => tags.value = await _api.tags()));
   }
 
-  void dismissNotice() {
-    _noticeTimer?.cancel();
-    notice.value = null;
-  }
+  void dismissNotice() => notices.dismiss();
 
   void dispose() {
     _typing?.cancel();
-    _noticeTimer?.cancel();
+    notices.dispose();
     _cancel?.complete();
   }
 
@@ -309,8 +299,8 @@ class AppState {
     try {
       final query = r.query(limit: pageSize);
       // Both in flight at once; an error of the second waits for its turn.
-      final tagsOf = api.tagsOf(query, cancel: cancel.future)..ignore();
-      final page = await api.bookmarks(query, cancel: cancel.future);
+      final tagsOf = _api.tagsOf(query, cancel: cancel.future)..ignore();
+      final page = await _api.bookmarks(query, cancel: cancel.future);
       final shown = await tagsOf;
       if (generation == _generation) _settle(r, page, shown);
     } on Cancelled {
@@ -354,7 +344,7 @@ class AppState {
     _cancel = null;
   });
 
-  Future<void> _undoDelete(Bookmark b, int at) => _change(() => api.restore(b.id), (restored) {
+  Future<void> _undoDelete(Bookmark b, int at) => _change(() => _api.restore(b.id), (restored) {
     dismissNotice();
     if (route.peek().view == View.trash) return;
     final list = [...items.peek()]..insert(at.clamp(0, items.peek().length), restored);
@@ -372,7 +362,7 @@ class AppState {
       then(await call());
       refreshCounts();
     } on ApiException catch (e) {
-      _notify(Notice(e.message, error: true));
+      notices.error(e.message);
     }
   }
 
@@ -386,9 +376,9 @@ class AppState {
       if (route.peek().view != View.tags) await reload();
       return true;
     } on ApiException catch (e) {
-      _notify(Notice(e.message, error: true));
+      notices.error(e.message);
     } on InvalidTag catch (e) {
-      _notify(Notice(e.message, error: true));
+      notices.error(e.message);
     } finally {
       refreshCounts();
     }
@@ -426,12 +416,6 @@ class AppState {
       selected.value = rest.isEmpty ? -1 : selected.peek().clamp(0, rest.length - 1);
     });
     return at;
-  }
-
-  void _notify(Notice next) {
-    _noticeTimer?.cancel();
-    notice.value = next;
-    _noticeTimer = Timer(noticeFor, () => notice.value = null);
   }
 
   static Future<void> _quietly(Future<void> Function() call) async {

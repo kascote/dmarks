@@ -39,6 +39,24 @@ final class ApiError {
   String toString() => message;
 }
 
+/// The server's versions, from `GET /api/info`.
+final class ServerInfo {
+  const new({required this.version, required this.sqlite});
+
+  factory fromJson(Object? json) => switch (json) {
+    {'version': final String version, 'sqlite': final String sqlite} => ServerInfo(version: version, sqlite: sqlite),
+    _ => throw FormatException('Not server info', json),
+  };
+
+  final String version;
+  final String sqlite;
+
+  Map<String, Object?> toJson() => {'version': version, 'sqlite': sqlite};
+
+  @override
+  String toString() => 'v$version · SQLite $sqlite';
+}
+
 /// How many bookmarks each view of the UI has. All but [trash] count
 /// active bookmarks only.
 final class Stats {

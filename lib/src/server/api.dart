@@ -35,7 +35,7 @@ import 'json.dart';
 /// moves a bookmark to the trash; renaming a tag onto an existing one
 /// merges them. Errors are [ApiError] bodies: 400 bad input, 404 not
 /// found, 405 wrong method, 409 the URL belongs to another bookmark.
-Handler apiHandler(Bookmarks marks, {required Map<String, Object?> info}) => _Api(marks, info).handle;
+Handler apiHandler(Bookmarks marks, {required ServerInfo info}) => _Api(marks, info).handle;
 
 typedef _Action = FutureOr<Response> Function(Request request);
 
@@ -43,7 +43,7 @@ final class _Api {
   new(this._marks, this._info);
 
   final Bookmarks _marks;
-  final Map<String, Object?> _info;
+  final ServerInfo _info;
 
   Future<Response> handle(Request request) async {
     final actions = _resource(request.url.pathSegments.skip(1).toList());
@@ -68,7 +68,7 @@ final class _Api {
   /// What can be done at [path] (the segments after `api`), by method; `null`
   /// when nothing is there.
   Map<String, _Action>? _resource(List<String> path) => switch (path) {
-    ['info'] => {'GET': (_) => jsonResponse(200, _info)},
+    ['info'] => {'GET': (_) => jsonResponse(200, _info.toJson())},
     ['stats'] => {'GET': (_) => jsonResponse(200, _marks.stats().toJson())},
     ['bookmarks'] => {'GET': _list, 'POST': _add},
     ['bookmarks', 'tags'] => {'GET': _tagsOf},

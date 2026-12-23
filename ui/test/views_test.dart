@@ -988,7 +988,7 @@ void main() {
 
     test('the toast shows a notice and runs its action', () async {
       await setUpState([mark(1, title: 'One')]);
-      scope.add(mountToast(root, state));
+      scope.add(mountToast(root, state.notices));
       expect(root.hasAttribute('hidden'), isTrue);
       await state.delete(state.items.value.single);
       expect(root.hasAttribute('hidden'), isFalse);

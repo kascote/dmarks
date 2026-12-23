@@ -4,6 +4,7 @@ import 'package:domkit/domkit.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
+import '../forms.dart';
 import '../state/add.dart';
 import '../tag_field.dart';
 
@@ -42,6 +43,7 @@ class _AddView {
         }),
       )
       ..add(on(element, 'keydown', _key))
+      ..add(onModEnter(element, () => _form.requestSubmit()))
       ..add(on(_cancel, 'click', (_) => _close()));
   }
 
@@ -57,9 +59,9 @@ class _AddView {
     'form',
     attrs: {'novalidate': ''},
     children: [
-      _field('URL', _url),
-      _field('Title', _title),
-      _field('Description', _description),
+      formField('URL', _url),
+      formField('Title', _title),
+      formField('Description', _description),
       _tags.element,
       el('div', classes: ['flags'], children: [_check('To read', _toRead), _check('Favorite', _favorite)]),
       _errorLine,
@@ -136,27 +138,14 @@ class _AddView {
     toggleClass(element, 'busy', phase == AddPhase.loading || phase == AddPhase.saving);
   }
 
-  /// Escape cancels; Cmd/Ctrl+Enter saves from any field, the description
-  /// too.
+  /// Escape cancels.
   void _key(Event event) {
     final e = event as KeyboardEvent;
     if (e.key == 'Escape') {
       e.preventDefault();
       _close();
-    } else if (e.key == 'Enter' && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      _form.requestSubmit();
     }
   }
-
-  static HTMLElement _field(String label, HTMLElement input) => el(
-    'label',
-    classes: ['field'],
-    children: [
-      el('span', classes: ['label'], text: label),
-      input,
-    ],
-  );
 
   static HTMLElement _check(String label, HTMLInputElement box) =>
       el('label', classes: ['check-field'], children: [box, text(' $label')]);

@@ -47,7 +47,7 @@ class Api {
 
   final Send _send;
 
-  Future<Map<String, Object?>> info() async => _object(await _call('GET', '/api/info'));
+  Future<ServerInfo> info() async => ServerInfo.fromJson(await _call('GET', '/api/info'));
 
   Future<Stats> stats() async => Stats.fromJson(await _call('GET', '/api/stats'));
 

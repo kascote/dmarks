@@ -130,7 +130,7 @@ void _renderTags(HTMLElement list, List<Tag> shown, List<String> picked) {
   ]);
   _markTag(list, picked);
   if (focused != null) {
-    if (list.querySelector('button[data-tag="${_escapeCss(focused)}"]') case final HTMLElement b) focus(b);
+    if (list.querySelector('button[data-tag="${escapeAttr(focused)}"]') case final HTMLElement b) focus(b);
   }
 }
 
@@ -149,5 +149,3 @@ void _filterKey(KeyboardEvent e, HTMLInputElement filter, Signal<String> words) 
   filter.value = '';
   words.value = '';
 }
-
-String _escapeCss(String s) => s.replaceAll(r'\', r'\\').replaceAll('"', r'\"');

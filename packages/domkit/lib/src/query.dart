@@ -28,6 +28,10 @@ List<T> $$<T extends Element>(String selectors, {Element? within}) {
   return [for (var i = 0; i < list.length; i++) list.item(i)! as T];
 }
 
+/// Escapes [value] for a double-quoted CSS attribute selector such as
+/// `[data-tag="${escapeAttr(name)}"]`.
+String escapeAttr(String value) => value.replaceAll(r'\', r'\\').replaceAll('"', r'\"');
+
 String _describe(Element e) {
   final id = e.id.isEmpty ? '' : '#${e.id}';
   return '<${e.localName}$id>';

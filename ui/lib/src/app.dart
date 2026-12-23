@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:domkit/domkit.dart';
+import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
@@ -42,12 +43,12 @@ Dispose mountApp(AppState state) {
     ..add(help.dispose)
     ..add(merge.dispose)
     ..add(retag.dispose)
-    ..add(mountStatus($<HTMLElement>('#status'), state.api.info))
+    ..add(mountStatus($<HTMLElement>('#status'), state.loadInfo))
     ..add(mountSidebar($<HTMLElement>('#side'), state))
     ..add(mountList(bookmarks, state, onEdit: editor.open, onRetag: () => unawaited(retag.open())))
     ..add(mountTags(tags, state, prompt, merge))
     ..add(mountBookmarklet(bookmarklet, window.location.origin))
-    ..add(mountToast($<HTMLElement>('#toast'), state))
+    ..add(mountToast($<HTMLElement>('#toast'), state.notices))
     ..add(on($<HTMLElement>('#help'), 'click', (_) => help.open()))
     ..add(
       bindKeys(
@@ -72,7 +73,7 @@ Dispose mountApp(AppState state) {
 /// loading it says so, and on failure it says the server is unreachable.
 ///
 /// Returns a [Dispose] that stops updating [target].
-Dispose mountStatus(HTMLElement target, Future<Object?> Function() loadInfo) {
+Dispose mountStatus(HTMLElement target, Future<ServerInfo> Function() loadInfo) {
   final text = Signal('connecting…');
   final failed = Signal(false);
   final scope = Disposer()
@@ -80,7 +81,7 @@ Dispose mountStatus(HTMLElement target, Future<Object?> Function() loadInfo) {
     ..add(bindClass(failed, target, 'error'));
   unawaited(
     loadInfo().then(
-      (json) => text.value = describeInfo(json),
+      (info) => text.value = describeInfo(info),
       onError: (Object _) => batch(() {
         text.value = 'server unreachable';
         failed.value = true;

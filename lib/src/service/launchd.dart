@@ -159,6 +159,12 @@ String _unxml(String text) => text
     .replaceAll('&apos;', "'")
     .replaceAll('&amp;', '&');
 
+/// The current user's numeric id, from `id -u`.
+Future<int> currentUid({RunProcess run = Process.run}) async {
+  final id = await run('id', const ['-u']);
+  return int.tryParse('${id.stdout}'.trim()) ?? (throw StateError('Cannot read the user id: ${id.stderr}'));
+}
+
 /// The path this binary was started by, symlinks kept (so the agent keeps
 /// working after the symlink is pointed at a newer bundle): [executable]
 /// as given when it has a `/`, else found on [path] (`$PATH`). `null` when

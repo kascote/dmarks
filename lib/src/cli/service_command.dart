@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/command_runner.dart';
+import 'package:model/model.dart';
 
 import '../paths.dart';
 import '../service/launchd.dart';
@@ -119,11 +120,8 @@ class _Status extends Command<int> {
   }
 }
 
-Future<LaunchAgent> _agent([DmarksPaths? paths]) async {
-  final id = await Process.run('id', ['-u']);
-  final uid = int.tryParse('${id.stdout}'.trim()) ?? (throw StateError('Cannot read the user id: ${id.stderr}'));
-  return LaunchAgent(paths: paths ?? DmarksPaths.fromEnvironment(), uid: uid);
-}
+Future<LaunchAgent> _agent([DmarksPaths? paths]) async =>
+    LaunchAgent(paths: paths ?? DmarksPaths.fromEnvironment(), uid: await currentUid());
 
 String _describe(AgentState state) {
   if (!state.loaded) return 'not loaded (log out and in, or run `dmarks service install`)';
@@ -158,8 +156,7 @@ Future<String?> _infoVersion(HttpClient client, int port) async {
     final request = await client.getUrl(Uri.parse('http://localhost:$port/api/info'));
     final response = await request.close().timeout(const Duration(seconds: 2));
     if (response.statusCode != 200) return null;
-    final body = jsonDecode(await response.transform(utf8.decoder).join());
-    return body is Map<String, Object?> ? body['version']?.toString() : null;
+    return ServerInfo.fromJson(jsonDecode(await response.transform(utf8.decoder).join())).version;
   } on IOException {
     return null;
   } on TimeoutException {

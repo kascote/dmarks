@@ -7,7 +7,6 @@ import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
 import '../state/format.dart';
-import '../state/state.dart';
 
 /// Where the groups found not to be the same are kept, in this browser.
 const notAlikeKey = 'dmarks.notAlike';
@@ -16,12 +15,18 @@ const notAlikeKey = 'dmarks.notAlike';
 const _first = 5;
 
 /// Renders into [root] the tags that look alike ([lookAlikeTags]), narrowed
-/// by the search text: each group's tags with their counts, why they look
-/// alike, a button that merges them into the most used one (or the one
+/// by [filter]: each group's tags with their counts, why they look alike, a
+/// button that merges them via [onMerge] into the most used one (or the one
 /// clicked), and one that says they are not the same, remembered in
 /// [storage] (default: this browser's local storage). [root] is hidden
 /// while there is nothing to show.
-Dispose mountAlike(HTMLElement root, AppState state, {Storage? storage}) {
+Dispose mountAlike(
+  HTMLElement root, {
+  required ReadonlySignal<List<Tag>> tags,
+  required ReadonlySignal<String> filter,
+  required Future<bool> Function(List<String> names, String into) onMerge,
+  Storage? storage,
+}) {
   final store = storage ?? window.localStorage;
   final dismissed = Signal<Set<String>>(_load(store));
   final more = Signal(false);
@@ -44,10 +49,10 @@ Dispose mountAlike(HTMLElement root, AppState state, {Storage? storage}) {
   ]);
 
   final groups = computed(() {
-    final words = state.route.value.text;
-    final shown = {for (final t in matchingTags(state.tags.value, words)) t.name};
+    final allTags = tags.value;
+    final shown = {for (final t in matchingTags(allTags, filter.value)) t.name};
     return [
-      for (final g in lookAlikeTags(state.tags.value))
+      for (final g in lookAlikeTags(allTags))
         if (!dismissed.value.contains(g.key) && g.tags.any((t) => shown.contains(t.name))) g,
     ];
   });
@@ -80,7 +85,7 @@ Dispose mountAlike(HTMLElement root, AppState state, {Storage? storage}) {
         ..add(on(rest, 'click', (_) => more.value = true))
         ..add(delegate(list, 'click', 'button.alike-tag', (_, b) => choose(b)))
         ..add(delegate(list, 'click', 'button.dismiss', (_, b) => dismiss(b.closest('li')!)))
-        ..add(delegate(list, 'click', 'button.merge', (_, b) => unawaited(_merge(state, b.closest('li')!)))))
+        ..add(delegate(list, 'click', 'button.merge', (_, b) => unawaited(_merge(onMerge, b.closest('li')!)))))
       .dispose;
 }
 
@@ -138,10 +143,8 @@ void _markKept(Element item, String kept) {
   setAttr(merge, 'title', describeMerge(names, kept));
 }
 
-Future<void> _merge(AppState state, Element item) async {
+Future<void> _merge(Future<bool> Function(List<String> names, String into) onMerge, Element item) async {
   final into = item.querySelector('button.merge')!.getAttribute('data-keep')!;
   final tags = item.querySelectorAll('button.alike-tag');
-  await state.mergeTags([
-    for (var i = 0; i < tags.length; i++) (tags.item(i)! as Element).getAttribute('data-tag')!,
-  ], into);
+  await onMerge([for (var i = 0; i < tags.length; i++) (tags.item(i)! as Element).getAttribute('data-tag')!], into);
 }

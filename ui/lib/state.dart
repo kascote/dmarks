@@ -21,5 +21,6 @@ export 'src/state/format.dart'
         sidebarTags,
         tagsAmong;
 export 'src/state/info.dart' show describeInfo;
+export 'src/state/notices.dart' show Notice, Notices;
 export 'src/state/route.dart' show Route, View;
-export 'src/state/state.dart' show AppState, Notice;
+export 'src/state/state.dart' show AppState;

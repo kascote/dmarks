@@ -107,7 +107,7 @@ void main() {
     await reload;
     expect(state.current.value!.id.value, 1, reason: 'the key pressed meanwhile is kept');
 
-    await state.api.add(const NewBookmark(url: 'https://example.com/4'));
+    await Api(server.send).add(const NewBookmark(url: 'https://example.com/4'));
     await state.reload();
     expect(state.current.value!.id.value, 1, reason: 'it follows the bookmark, not the place');
 

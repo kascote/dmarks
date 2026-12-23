@@ -10,5 +10,5 @@ export 'src/attrs.dart' show focus, focusFirst, focusableSelector, setAria, setA
 export 'src/bind.dart' show bindAttr, bindClass, bindList, bindText;
 export 'src/build.dart' show el, replaceChildren, text;
 export 'src/events.dart' show delegate, on;
-export 'src/query.dart' show $, $$;
+export 'src/query.dart' show $, $$, escapeAttr;
 export 'src/shortcuts.dart' show Shortcuts;

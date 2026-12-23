@@ -5,6 +5,7 @@ import 'package:model/model.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
+import '../forms.dart';
 import '../state/api.dart';
 import '../state/edit.dart';
 import '../state/state.dart';
@@ -32,7 +33,7 @@ class Editor {
           unawaited(_submit());
         }),
       )
-      ..add(on(_form, 'keydown', _formKey))
+      ..add(onModEnter(_form, () => _form.requestSubmit()))
       ..add(on(_cancel, 'click', (_) => close()))
       ..add(on(_dialog, 'close', (_) => _bookmark = null));
   }
@@ -50,9 +51,9 @@ class Editor {
     attrs: {'novalidate': ''},
     children: [
       el('h2', text: 'Edit bookmark'),
-      _field('URL', _url),
-      _field('Title', _title),
-      _field('Description', _description),
+      formField('URL', _url),
+      formField('Title', _title),
+      formField('Description', _description),
       _tags.element,
       _errorLine,
       el('div', classes: ['buttons'], children: [_cancel, _save]),
@@ -119,21 +120,4 @@ class Editor {
       _saving.value = false;
     }
   }
-
-  void _formKey(Event event) {
-    final e = event as KeyboardEvent;
-    if (e.key == 'Enter' && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      _form.requestSubmit();
-    }
-  }
-
-  static HTMLElement _field(String label, HTMLElement input) => el(
-    'label',
-    classes: ['field'],
-    children: [
-      el('span', classes: ['label'], text: label),
-      input,
-    ],
-  );
 }

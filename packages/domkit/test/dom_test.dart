@@ -51,6 +51,12 @@ void main() {
       expect(rows.map((r) => r.textContent), ['a', 'b']);
       expect($$<HTMLElement>('.none'), isEmpty);
     });
+
+    test('escapeAttr escapes quotes and backslashes for attribute selectors', () {
+      const value = r'a "b" \c';
+      root.appendChild(el('span', attrs: {'data-tag': value}, text: 'ok'));
+      expect($<HTMLElement>('[data-tag="${escapeAttr(value)}"]', within: root).textContent, 'ok');
+    });
   });
 
   group('builders', () {

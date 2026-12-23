@@ -2,11 +2,11 @@ import 'package:domkit/domkit.dart';
 import 'package:observe/observe.dart';
 import 'package:web/web.dart';
 
-import '../state/state.dart';
+import '../state/notices.dart';
 
-/// Shows [AppState.notice] in [root]: its text, its action button and a
-/// close button.
-Dispose mountToast(Element root, AppState state) {
+/// Shows [notices] in [root]: its text, its action button and a close
+/// button.
+Dispose mountToast(Element root, Notices notices) {
   final message = el<HTMLElement>('span', classes: ['message']);
   final action = el<HTMLButtonElement>('button', classes: ['action'], attrs: {'type': 'button'});
   final close = el<HTMLButtonElement>(
@@ -19,7 +19,7 @@ Dispose mountToast(Element root, AppState state) {
   return (Disposer()
         ..add(
           effect(() {
-            final n = state.notice.value;
+            final n = notices.current.value;
             setBoolAttr(root, 'hidden', n == null);
             toggleClass(root, 'error', n?.error ?? false);
             message.textContent = n?.text ?? '';
@@ -29,11 +29,11 @@ Dispose mountToast(Element root, AppState state) {
         )
         ..add(
           on(action, 'click', (_) {
-            final run = state.notice.peek()?.action?.run;
-            state.dismissNotice();
+            final run = notices.current.peek()?.action?.run;
+            notices.dismiss();
             run?.call();
           }),
         )
-        ..add(on(close, 'click', (_) => state.dismissNotice())))
+        ..add(on(close, 'click', (_) => notices.dismiss())))
       .dispose;
 }

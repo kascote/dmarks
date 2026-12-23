@@ -20,5 +20,6 @@ dependencies:
   sqlite3: ^3.9.3
 
 dev_dependencies:
+  dmarks_ui: any
   test: ^1.33.0
   very_good_analysis: ^11.1.0

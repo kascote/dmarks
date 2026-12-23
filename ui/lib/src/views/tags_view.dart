@@ -61,7 +61,15 @@ Dispose mountTags(Element root, AppState state, Prompt prompt, MergeDialog merge
   Dispose act(String selector, void Function(String name) run) =>
       delegate(body, 'click', selector, (_, b) => run(_name(b)));
   return (Disposer()
-        ..add(mountAlike(alike, state, storage: storage))
+        ..add(
+          mountAlike(
+            alike,
+            tags: state.tags,
+            filter: computed(() => state.route.value.text),
+            onMerge: state.mergeTags,
+            storage: storage,
+          ),
+        )
         ..add(bindText(computed(() => describeTags(state.tags.value.length, state.stats.value)), summary))
         ..add(effect(() => _renderRows(body, shown.value, untracked(() => picked.value))))
         ..add(effect(() => _markPicked(body, all, picked.value)))
@@ -174,14 +182,7 @@ void _renderRows(HTMLElement body, List<Tag> shown, Set<String> picked) {
   }
 }
 
-Element? _rowOf(HTMLElement body, String name) {
-  final rows = body.querySelectorAll('tr[data-tag]');
-  for (var i = 0; i < rows.length; i++) {
-    final row = rows.item(i)! as Element;
-    if (row.getAttribute('data-tag') == name) return row;
-  }
-  return null;
-}
+Element? _rowOf(HTMLElement body, String name) => body.querySelector('tr[data-tag="${escapeAttr(name)}"]');
 
 HTMLElement _row(Tag t, int most) {
   final bar = el<HTMLElement>('span', classes: ['bar']);
