@@ -142,14 +142,13 @@ kbd { font: var(--text-2xs) var(--font-mono); padding: 0 .3rem; border: 1px soli
 
 /* List */
 .list-head { padding: .25rem .75rem .75rem; margin-bottom: .25rem; border-bottom: 1px solid var(--line); }
-.list-title { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .5rem; }
-.list-head .crumb { flex-basis: 100%; font-size: var(--text-sm); color: var(--muted); }
+.list-head .crumb { display: block; margin-bottom: .1rem; font-size: var(--text-sm); color: var(--muted); }
 .list-head h1 { margin: 0; font-size: var(--text-xl); font-weight: var(--weight-bold); letter-spacing: -.01em; overflow-wrap: anywhere; }
 .list-title h1 { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; }
 .list-title .picked { display: inline-flex; align-items: center; gap: .35rem; }
 .list-title .plus { color: var(--muted); font-weight: normal; }
 .untag {
-  display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 1.5rem; height: 1.5rem; padding: 0;
   border: 0; border-radius: var(--radius-pill); background: var(--chip); color: var(--muted); cursor: pointer;
 }
 .untag:hover { background: var(--select); color: var(--fg); }
