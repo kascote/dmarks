@@ -10,6 +10,7 @@ workspace:
   - packages/model
   - packages/observe
   - packages/domkit
+  - packages/router
   - ui
 
 dependencies:

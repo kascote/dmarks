@@ -177,7 +177,7 @@ A pub workspace:
 | --- | --- |
 | `bin/`, `lib/` | The CLI and server. |
 | `packages/model` | Bookmark types, the query, URL and tag rules, the JSON shape. Pure Dart, shared by the server and the UI. |
-| `packages/observe`, `packages/domkit` | Signals and DOM helpers the UI is built on. |
+| `packages/observe`, `packages/domkit`, `packages/router` | Signals, DOM helpers and client-side router. |
 | `ui/` | The web UI, in Dart, compiled to JavaScript. |
 | `tool/` | Build scripts. |
 
