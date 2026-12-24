@@ -11,6 +11,7 @@ dependencies:
   domkit: any
   model: any
   observe: any
+  router: any
   web: ^1.1.2
 
 dev_dependencies:

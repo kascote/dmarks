@@ -3,17 +3,16 @@ import 'dart:async';
 import 'package:domkit/domkit.dart';
 import 'package:model/model.dart';
 import 'package:observe/observe.dart';
+import 'package:router/router.dart' as r;
 import 'package:web/web.dart';
 
+import '../state.dart';
 import 'dialogs/editor.dart';
 import 'dialogs/help.dart';
 import 'dialogs/merge_dialog.dart';
 import 'dialogs/prompt.dart';
 import 'dialogs/retag_dialog.dart';
 import 'keys.dart';
-import 'state/info.dart';
-import 'state/route.dart';
-import 'state/state.dart';
 import 'views/bookmarklet_view.dart';
 import 'views/list_view.dart';
 import 'views/shell.dart';
@@ -21,12 +20,17 @@ import 'views/sidebar.dart';
 import 'views/tags_view.dart';
 
 /// Mounts the whole page on the elements of `index.html` and starts it on
-/// the route in the page URL. The route and the URL stay in step: typing
-/// replaces the history entry, a change of view or tag adds one, so Back
-/// works and every view can be bookmarked.
-Dispose mountApp(AppState state) {
+/// the route in the page URL. The route and the URL stay in step via
+/// [r.Router]: typing replaces the history entry, a change of view or tag
+/// adds one, so Back works and every view can be bookmarked.
+Dispose mountApp(AppState state, {r.Router<View>? router}) {
+  final nav = router ?? r.Router<View>(viewRoutes);
+  final scope = Disposer()
+    ..add(nav.before(_canonicalize))
+    ..add(nav.start());
+
   // Before anything binds to the route: syncing the URL starts from it.
-  state.start(Route.parse(window.location.search));
+  state.start(Route.fromLocation(nav.location.peek(), view: nav.match.peek()?.data));
   final search = $<HTMLInputElement>('#search');
   final bookmarks = $<HTMLElement>('#bookmarks');
   final tags = $<HTMLElement>('#tags');
@@ -37,12 +41,13 @@ Dispose mountApp(AppState state) {
   final merge = MergeDialog(document.body!);
   final retag = RetagDialog(document.body!, state);
 
-  final scope = Disposer()
+  scope
     ..add(prompt.dispose)
     ..add(editor.dispose)
     ..add(help.dispose)
     ..add(merge.dispose)
     ..add(retag.dispose)
+    ..add(nav.bindLinks(document.body!))
     ..add(mountStatus($<HTMLElement>('#status'), state.loadInfo))
     ..add(mountSidebar($<HTMLElement>('#side'), state))
     ..add(mountList(bookmarks, state, onEdit: editor.open, onRetag: () => unawaited(retag.open())))
@@ -63,8 +68,8 @@ Dispose mountApp(AppState state) {
     ..add(effect(() => _showView(state.route.value.view, bookmarks: bookmarks, tags: tags, bookmarklet: bookmarklet)))
     ..add(effect(() => search.placeholder = _placeholder(state.route.value)))
     ..add(effect(() => _syncSearch(search, state.route.value.text)))
-    ..add(_syncUrl(state))
-    ..add(on(window, 'popstate', (_) => state.go(Route.parse(window.location.search))))
+    ..add(_syncFromRouter(nav, state))
+    ..add(_syncToRouter(state, nav))
     ..add(state.dispose);
   return scope.dispose;
 }
@@ -91,6 +96,16 @@ Dispose mountStatus(HTMLElement target, Future<ServerInfo> Function() loadInfo) 
   return scope.dispose;
 }
 
+/// Redirects unknown paths and legacy `/?view=…` links to their canonical
+/// path URL.
+r.Guard _canonicalize(r.Navigation<View> nav) {
+  final matched = nav.match;
+  if (matched == null || (matched.data == View.all && nav.to.query('view') != null)) {
+    return r.Redirect(Route.fromLocation(nav.to).toUrl());
+  }
+  return const r.Allow();
+}
+
 void _showView(
   View view, {
   required HTMLElement bookmarks,
@@ -115,21 +130,27 @@ void _syncSearch(HTMLInputElement search, String text) {
   if (search.value != text) search.value = text;
 }
 
-Dispose _syncUrl(AppState state) {
+/// Updates [state] when the browser URL changes via Back/Forward or a
+/// `[data-route]` link click.
+Dispose _syncFromRouter(r.Router<View> router, AppState state) => effect(() {
+  final loc = router.location.value;
+  final matched = router.match.value;
+  final next = Route.fromLocation(loc, view: matched?.data);
+  if (next.toUrl() != state.route.peek().toUrl()) state.go(next);
+});
+
+/// Updates the browser URL and document title when [state]'s route changes.
+Dispose _syncToRouter(AppState state, r.Router<View> router) {
   Route? last;
   return effect(() {
     final route = state.route.value;
     final previous = last ?? route;
     last = route;
     document.title = _title(route);
-    final search = route.toSearch();
-    if (search == window.location.search) return;
-    final url = search.isEmpty ? window.location.pathname : search;
-    if (route.view != previous.view || !route.sameTags(previous)) {
-      window.history.pushState(null, '', url);
-    } else {
-      window.history.replaceState(null, '', url);
-    }
+    final url = route.toUrl();
+    if (url == router.location.peek().toUrl()) return;
+    final replace = route.view == previous.view && route.sameTags(previous);
+    router.navigate(url, replace: replace);
   });
 }
 

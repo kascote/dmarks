@@ -12,17 +12,20 @@ const securityHeaders = {
   'referrer-policy': 'no-referrer',
 };
 
-/// Serves [source]. `/` maps to `/index.html`, and a path without an
-/// extension to its `.html` page (`/add` → `/add.html`). Responses carry an
-/// ETag and `no-cache`, so the browser revalidates and gets a 304 when
-/// unchanged.
+/// Serves [source]. `/` maps to `/index.html`, a path without an extension to
+/// its `.html` page (`/add` → `/add.html`), and any other extensionless path
+/// falls back to `/index.html` for client-side routes (`/favorites`, `/tags`).
+/// Responses carry an ETag and `no-cache`, so the browser revalidates and gets
+/// a 304 when unchanged.
 Handler staticHandler(AssetSource source) {
   return (Request request) {
     if (request.method != 'GET' && request.method != 'HEAD') {
       return Response(405, headers: {'allow': 'GET, HEAD', ...securityHeaders});
     }
     final path = request.url.path.isEmpty ? '/index.html' : '/${request.url.path}';
-    final asset = source.lookup(path) ?? (_hasExtension(path) ? null : source.lookup('$path.html'));
+    final asset =
+        source.lookup(path) ??
+        (_hasExtension(path) ? null : source.lookup('$path.html') ?? source.lookup('/index.html'));
     if (asset == null) return Response.notFound('Not found', headers: securityHeaders);
 
     final etag = '"${asset.etag}"';

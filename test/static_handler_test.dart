@@ -35,13 +35,18 @@ void main() {
     expect(await res.readAsString(), contains('<title>dmarks</title>'));
   });
 
-  test('a path without an extension serves its .html page', () async {
+  test('a path without an extension serves its .html page, else falls back to index.html', () async {
     final res = await send('GET', '/add?url=https%3A%2F%2Fa.example%2F');
     expect(res.statusCode, 200);
     expect(res.headers['etag'], '"e3"');
     expect(await res.readAsString(), contains('<title>add</title>'));
     expect((await send('GET', '/add.html')).statusCode, 200);
-    expect((await send('GET', '/style')).statusCode, 404);
+
+    final spa = await send('GET', '/favorites');
+    expect(spa.statusCode, 200);
+    expect(spa.headers['etag'], '"e1"');
+    expect(await spa.readAsString(), contains('<title>dmarks</title>'));
+
     expect((await send('GET', '/add.css')).statusCode, 404);
   });
 

@@ -312,8 +312,8 @@ class AppState {
 
   void _settle(Route r, Page<Bookmark> page, List<Tag> shown) {
     final items = page.items;
-    final again = r.toSearch() == _shown;
-    _shown = r.toSearch();
+    final again = r.toUrl() == _shown;
+    _shown = r.toUrl();
     _shownRoute = r;
     batch(() {
       checks.settle(items, again: again);

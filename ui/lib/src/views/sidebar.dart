@@ -13,10 +13,10 @@ import '../state/state.dart';
 /// to the tags page and the bookmarklet.
 ///
 /// A view link switches view in place, the current one marked
-/// `aria-current="page"`; the links stay real (`?view=…`) for a middle
-/// click. A tag narrows the list further, to the bookmarks that also have
-/// it; a picked one widens it again. Off a list (the tags page) every tag
-/// shows, and one starts a list of its own.
+/// `aria-current="page"`; the links stay real (`/favorites`, `/tags`, …) for
+/// a middle click. A tag narrows the list further, to the bookmarks that also
+/// have it; a picked one widens it again. Off a list (the tags page) every
+/// tag shows, and one starts a list of its own.
 Dispose mountSidebar(Element root, AppState state) {
   final links = {for (final v in View.values) v: _viewLink(v)};
   final filter = el<HTMLInputElement>(
@@ -74,17 +74,14 @@ Dispose mountSidebar(Element root, AppState state) {
   return scope.dispose;
 }
 
-HTMLAnchorElement _viewLink(View v) {
-  final search = Route(view: v).toSearch();
-  return el(
-    'a',
-    attrs: {'href': search.isEmpty ? '/' : search, 'data-view': v.param},
-    children: [
-      el('span', classes: ['label'], text: v == View.tags ? 'Manage' : v.label),
-      if (v.listsBookmarks) el('span', classes: ['n']),
-    ],
-  );
-}
+HTMLAnchorElement _viewLink(View v) => el(
+  'a',
+  attrs: {'href': v.path, 'data-view': v.param},
+  children: [
+    el('span', classes: ['label'], text: v == View.tags ? 'Manage' : v.label),
+    if (v.listsBookmarks) el('span', classes: ['n']),
+  ],
+);
 
 void _switchView(AppState state, MouseEvent e, Element link) {
   if (e.button != 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;

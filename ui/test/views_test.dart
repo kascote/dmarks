@@ -903,7 +903,7 @@ void main() {
       await pumpQueue();
       final favorites = $<HTMLAnchorElement>('.views a[data-view="favorites"]', within: root);
       expect(favorites.querySelector('.n')!.textContent, '1');
-      expect(favorites.getAttribute('href'), '?view=favorites');
+      expect(favorites.getAttribute('href'), '/favorites');
       expect($('a[data-view=""]', within: root).getAttribute('aria-current'), 'page');
       click(favorites);
       expect(state.route.value.view, View.favorites);

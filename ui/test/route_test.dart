@@ -4,22 +4,29 @@ import 'package:test/test.dart';
 
 void main() {
   group('Route', () {
-    test('reads the page URL, ignoring unknown parameters and views', () {
-      final r = Route.parse('?q=dart%20lang&tag=dev&view=trash&x=1');
-      expect(r.text, 'dart lang');
-      expect(r.tags, ['dev']);
-      expect(r.view, View.trash);
+    test('reads path URLs and legacy ?view= query strings, ignoring unknown params', () {
+      final fromPath = Route.parse('/trash?q=dart%20lang&tag=dev&x=1');
+      expect(fromPath.text, 'dart lang');
+      expect(fromPath.tags, ['dev']);
+      expect(fromPath.view, View.trash);
+
+      final legacy = Route.parse('?q=dart%20lang&tag=dev&view=trash&x=1');
+      expect(legacy.text, 'dart lang');
+      expect(legacy.tags, ['dev']);
+      expect(legacy.view, View.trash);
+
+      expect(Route.parse('/nope').view, View.all);
       expect(Route.parse('?view=nope').view, View.all);
-      expect(Route.parse('').toSearch(), '');
+      expect(Route.parse('').toUrl(), '/');
       expect(Route.parse('tag=%20').tags, isEmpty);
       expect(Route.parse('tag=a&tag=b&tag=a').tags, ['a', 'b']);
     });
 
-    test('writes only what differs from the default, and reads it back', () {
-      expect(const Route().toSearch(), '');
+    test('writes canonical path URLs with only non-default query params, and reads them back', () {
+      expect(const Route().toUrl(), '/');
       const r = Route(text: 'a b&c', tags: ['c/d', 'e'], view: View.favorites);
-      expect(r.toSearch(), '?q=a+b%26c&tag=c%2Fd&tag=e&view=favorites');
-      final back = Route.parse(r.toSearch());
+      expect(r.toUrl(), '/favorites?q=a+b%26c&tag=c%2Fd&tag=e');
+      final back = Route.parse(r.toUrl());
       expect((back.text, back.view), (r.text, r.view));
       expect(back.tags, r.tags);
       expect(back.sameTags(r), isTrue);
@@ -27,6 +34,7 @@ void main() {
     });
 
     test('the bookmarklet page is a view that lists no bookmarks', () {
+      expect(Route.parse('/bookmarklet').view, View.bookmarklet);
       expect(Route.parse('?view=bookmarklet').view, View.bookmarklet);
       expect(
         [

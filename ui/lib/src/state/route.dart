@@ -1,20 +1,22 @@
 import 'package:model/model.dart';
+import 'package:router/matcher.dart' as r;
 
 /// The page's views. Each but [tags] and [bookmarklet] is a list of
-/// bookmarks ([listsBookmarks]); [param] is its name in the page URL
-/// (`?view=`).
+/// bookmarks ([listsBookmarks]); [path] is its URL path and [param] is its
+/// short identifier (`data-view`, and legacy `?view=`).
 enum View {
-  all('', 'All'),
-  toRead('toread', 'To read'),
-  favorites('favorites', 'Favorites'),
-  invalid('invalid', 'Invalid'),
-  trash('trash', 'Trash'),
-  tags('tags', 'Tags'),
-  bookmarklet('bookmarklet', 'Bookmarklet');
+  all('', '/', 'All'),
+  toRead('toread', '/toread', 'To read'),
+  favorites('favorites', '/favorites', 'Favorites'),
+  invalid('invalid', '/invalid', 'Invalid'),
+  trash('trash', '/trash', 'Trash'),
+  tags('tags', '/tags', 'Tags'),
+  bookmarklet('bookmarklet', '/bookmarklet', 'Bookmarklet');
 
-  new(this.param, this.label);
+  new(this.param, this.path, this.label);
 
   final String param;
+  final String path;
   final String label;
 
   bool get listsBookmarks => this != tags && this != bookmarklet;
@@ -33,22 +35,37 @@ enum View {
   };
 }
 
+/// Route definitions binding each [View]'s URL path to its [View].
+final List<r.Route<View>> viewRoutes = List.unmodifiable([for (final v in View.values) r.Route<View>(v.path, v)]);
+
+final _matcher = r.RouteMatcher<View>(viewRoutes);
+
 /// What the page shows, all of it in its URL:
-/// `?q=<search>&tag=<tag>&tag=<another>&view=<view>`. Default values are
-/// left out of the URL.
+/// `/<view>?q=<search>&tag=<tag>&tag=<another>`. Default values are left out.
 final class Route {
   const new({this.text = '', this.tags = const [], this.view = View.all});
 
-  /// Reads a page URL's query string ([search], with or without the `?`).
-  /// Unknown parameters and an unknown view are ignored, and so are empty
-  /// and repeated tags.
-  factory parse(String search) {
-    final params = Uri(query: search.startsWith('?') ? search.substring(1) : search).queryParametersAll;
+  /// Reads a [r.RouteLocation] (with an optional pre-matched [view]).
+  /// Unknown query parameters, empty tags, and repeated tags are dropped.
+  /// Legacy `?view=` on `/` is still honoured for bookmarked URLs.
+  factory fromLocation(r.RouteLocation location, {View? view}) {
+    final matched = view ?? _matcher.matchLocation(location)?.data ?? View.all;
+    final resolved = matched == View.all && location.query('view') != null
+        ? View.parse(location.query('view'))
+        : matched;
     final tags = {
-      for (final t in params['tag'] ?? const <String>[])
+      for (final t in location.queryAll['tag'] ?? const <String>[])
         if (t.trim().isNotEmpty) t.trim(),
     };
-    return Route(text: params['q']?.first ?? '', tags: tags.toList(), view: View.parse(params['view']?.first));
+    return Route(text: location.query('q') ?? '', tags: tags.toList(), view: resolved);
+  }
+
+  /// Reads a page URL (`'/favorites?q=dart&tag=dev'`) or a query string
+  /// (`'?q=dart&view=trash'`).
+  factory parse(String url) {
+    if (url.isEmpty) return const Route();
+    final relative = url.startsWith('/') || url.startsWith('?') ? url : '?$url';
+    return Route.fromLocation(r.RouteLocation.parse(relative));
   }
 
   /// The search box's text.
@@ -59,15 +76,9 @@ final class Route {
   final List<String> tags;
   final View view;
 
-  /// `?q=…&tag=…&view=…`, or an empty string for the default route.
-  String toSearch() {
-    final params = {
-      if (text.isNotEmpty) 'q': text,
-      if (tags.isNotEmpty) 'tag': tags,
-      if (view != View.all) 'view': view.param,
-    };
-    return params.isEmpty ? '' : '?${Uri(queryParameters: params).query}';
-  }
+  /// Canonical relative URL: `/<view>?q=…&tag=…`, or `'/'` for the default
+  /// route.
+  String toUrl() => r.buildUrl(view.path, query: {if (text.isNotEmpty) 'q': text, if (tags.isNotEmpty) 'tag': tags});
 
   Route copyWith({String? text, List<String>? tags, View? view}) =>
       Route(text: text ?? this.text, tags: tags ?? this.tags, view: view ?? this.view);
@@ -94,5 +105,5 @@ final class Route {
   );
 
   @override
-  String toString() => 'Route(${toSearch()})';
+  String toString() => 'Route(${toUrl()})';
 }
