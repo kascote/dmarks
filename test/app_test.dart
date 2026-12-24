@@ -87,12 +87,27 @@ void main() {
       expect(res.headers['allow'], 'GET, POST');
     });
 
-    test('anything else goes to the UI, with security headers', () async {
-      final res = await send('GET', '/');
-      expect(await res.readAsString(), 'page');
-      expect(res.headers['content-security-policy'], "default-src 'self'; frame-ancestors 'none'");
-      expect(res.headers['referrer-policy'], 'no-referrer');
+    test('UI, API and error responses all carry the security headers', () async {
+      for (final res in [
+        await send('GET', '/'),
+        await send('GET', '/api/info'),
+        await send('GET', '/', headers: {'host': 'evil.example'}),
+      ]) {
+        expect(res.headers['content-security-policy'], "default-src 'self'; frame-ancestors 'none'");
+        expect(res.headers['referrer-policy'], 'no-referrer');
+        expect(res.headers['x-content-type-options'], 'nosniff');
+      }
+      expect(await (await send('GET', '/')).readAsString(), 'page');
+    });
+
+    test('defaultHeaders lets a route override a header without dropping the rest', () async {
+      final h = const Pipeline()
+          .addMiddleware(defaultHeaders(securityHeaders))
+          .addHandler((_) => Response.ok('ok', headers: {'referrer-policy': 'same-origin'}));
+      final res = await h(Request('GET', Uri.parse('http://localhost:$_port/')));
+      expect(res.headers['referrer-policy'], 'same-origin');
       expect(res.headers['x-content-type-options'], 'nosniff');
+      expect(res.headers['content-security-policy'], "default-src 'self'; frame-ancestors 'none'");
     });
 
     test('API answers are never cached', () async {
