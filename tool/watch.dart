@@ -8,7 +8,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-const watched = ['ui', 'packages/observe/lib', 'packages/domkit/lib', 'packages/model/lib'];
+const watched = ['ui', 'packages/observe/lib', 'packages/domkit/lib', 'packages/model/lib', 'packages/router/lib'];
 const extensions = ['.dart', '.html', '.css', '.svg'];
 const debounce = Duration(milliseconds: 200);
 

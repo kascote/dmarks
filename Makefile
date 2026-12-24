@@ -56,8 +56,8 @@ test: embed ## Run the VM tests of every package (browser-only test files are sk
 testf: ## Run one test file (usage: make testf FILE=test/db_test.dart)
 		dart test -r failures-only $(FILE)
 
-test-web: ## Run the Chrome tests (domkit, ui)
-		@for dir in packages/domkit ui; do \
+test-web: ## Run the Chrome tests (domkit, router, ui)
+		@for dir in packages/domkit packages/router ui; do \
 			echo "==> $$dir"; \
 			(cd $$dir && CHROME_EXECUTABLE="$${CHROME_EXECUTABLE:-$(CHROME)}" dart test -p chrome -r failures-only) || exit 1; \
 		done
@@ -75,7 +75,7 @@ formatf: ## Format one Dart file (usage: make formatf FILE=lib/src/db/database.d
 		dart format $(FILE)
 
 metrics: ## Run dmetrics on the source roots
-		dmetrics analyze lib bin packages/observe/lib packages/domkit/lib packages/model/lib ui/lib ui/web
+		dmetrics analyze lib bin packages/observe/lib packages/domkit/lib packages/model/lib packages/router/lib ui/lib ui/web
 
 release: ## Checks, then build the bundle tarball into build/
 		tool/release.sh
