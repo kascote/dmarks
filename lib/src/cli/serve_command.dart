@@ -45,6 +45,10 @@ class ServeCommand extends DbCommand {
     try {
       final server = await _bind(port);
       if (server == null) return 1;
+      // Clear dart:io's built-in defaults (text/plain Content-Type,
+      // X-Frame-Options, X-XSS-Protection): responses set their own headers,
+      // and the default text/plain otherwise leaks onto 204/304 responses.
+      server.defaultResponseHeaders.clear();
       final log = timestamped(stdout);
       final newer = Completer<void>();
       final app = appHandler(assets: assets, marks: Bookmarks(Store(db)), sqliteVersion: sqliteVersion);

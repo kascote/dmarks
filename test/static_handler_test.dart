@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dmarks/src/server/assets.dart';
 import 'package:dmarks/src/server/static_handler.dart';
 import 'package:shelf/shelf.dart';
+import 'package:shelf/shelf_io.dart' as shelf_io;
 import 'package:test/test.dart';
 
 class _FakeAssets implements AssetSource {
@@ -50,9 +52,26 @@ void main() {
     expect((await send('GET', '/add.css')).statusCode, 404);
   });
 
-  test('a matching If-None-Match gives 304', () async {
+  test('a matching If-None-Match gives 304 with the asset content-type', () async {
     final res = await send('GET', '/style.css', headers: {'if-none-match': '"e2"'});
     expect(res.statusCode, 304);
+    expect(res.headers['content-type'], 'text/css; charset=utf-8');
+  });
+
+  test('304 over dart:io does not leak text/plain content-type', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    shelf_io.serveRequests(server, handler, poweredByHeader: null);
+
+    final client = HttpClient();
+    addTearDown(client.close);
+    final req = await client.getUrl(Uri.http('127.0.0.1:${server.port}', '/'));
+    req.headers.set(HttpHeaders.ifNoneMatchHeader, '"e1"');
+    final res = await req.close();
+    await res.drain<void>();
+
+    expect(res.statusCode, 304);
+    expect(res.headers.value(HttpHeaders.contentTypeHeader), 'text/html; charset=utf-8');
   });
 
   test('a stale If-None-Match gives the file', () async {
@@ -65,7 +84,9 @@ void main() {
   });
 
   test('an unknown file is 404', () async {
-    expect((await send('GET', '/nope.js')).statusCode, 404);
+    final res = await send('GET', '/nope.js');
+    expect(res.statusCode, 404);
+    expect(res.headers['content-type'], 'text/plain; charset=utf-8');
   });
 
   test('other methods are 405', () async {

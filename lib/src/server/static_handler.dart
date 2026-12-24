@@ -26,14 +26,16 @@ Handler staticHandler(AssetSource source) {
     final asset =
         source.lookup(path) ??
         (_hasExtension(path) ? null : source.lookup('$path.html') ?? source.lookup('/index.html'));
-    if (asset == null) return Response.notFound('Not found', headers: securityHeaders);
+    if (asset == null) {
+      return Response.notFound('Not found', headers: {'content-type': 'text/plain; charset=utf-8', ...securityHeaders});
+    }
 
     final etag = '"${asset.etag}"';
-    final headers = {'etag': etag, 'cache-control': 'no-cache', ...securityHeaders};
+    final headers = {'etag': etag, 'cache-control': 'no-cache', 'content-type': asset.contentType, ...securityHeaders};
     if (request.headers['if-none-match'] == etag) {
       return Response.notModified(headers: headers);
     }
-    return Response.ok(asset.bytes, headers: {...headers, 'content-type': asset.contentType});
+    return Response.ok(asset.bytes, headers: headers);
   };
 }
 
